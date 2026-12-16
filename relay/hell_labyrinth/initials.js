@@ -1,0 +1,402 @@
+// Endless Hell Labyrinth - IN COLOR: an "Initials" link on the map opens a report of the rooms to fight in whose
+// three words have a set of initials in any order: the player's own (the first three different letters of their
+// name, worked out by the relay override) and any extra sets from the settings. Each room shows its element,
+// position (aligned on the comma) and distance from 0,0; a * left of the position marks the farthest of each set.
+// It can also list the farthest tub of each type and the farthest Meat Mound, and the unusual finds.
+// The rooms come from the page's accessible-mode list (c26acc().fight). A hidden copy of the page
+// (#initials-harvest) switches itself to accessible mode, gives up its list, and switches back; the parent stops
+// that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
+// When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
+// one without a click, otherwise as a panel on the map.
+var BUILT_FOR = 1;
+
+// The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
+function initialsOf(name) {
+  return String(name).replace(/\s*\(\d+\)\s*$/, '').split(' ').slice(1)
+    .map(function (word) { return word.charAt(0).toUpperCase(); }).join('');
+}
+
+function sortedLetters(text) { return text.split('').sort().join(''); }
+
+// The rooms whose initials are the letters in any order, with element, position and distance; sorted by
+// initials, then name, then distance.
+function matches(list, letters) {
+  var key = sortedLetters(letters);
+  return list
+    .filter(function (room) { return sortedLetters(initialsOf(room.n)) === key; })
+    .map(function (room) {
+      var xy = room.xy.split(',').map(Number);
+      return { initials: initialsOf(room.n), name: room.n, element: window.hl.elementOf(room.n),
+        x: xy[0], y: xy[1], distance: Math.hypot(xy[0], xy[1]) };
+    })
+    .sort(function (a, b) {
+      if (a.initials !== b.initials) return a.initials < b.initials ? -1 : 1;
+      if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+      return a.distance - b.distance;
+    });
+}
+
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches };
+else hl.start('initials.js', BUILT_FOR, [], function () {
+  var settings = hl.settings().initials;
+  var POPUP = 'labyrinthInitials';
+  var HARVEST = '#initials-harvest';
+  var START_ROOM = 667 * 1332; // room (0, 0), always open
+
+  // The tubs' effects (the tub's distance from the centre sets the effect's strength), from the session logs.
+  var TUBS = [
+    ['Cold Tub', 'Waters of Lethe', 'Stench, Sleaze'],
+    ['Hot Tub', 'Waters of Acheron', 'Spooky, Cold'],
+    ['Sleaze Tub', 'Waters of Cocytus', 'Stench, Hot'],
+    ['Spooky Tub', 'Waters of Styx', 'Sleaze, Cold'],
+    ['Stench Tub', 'Waters of Pyriphlegethon', 'Hot, Spooky']
+  ];
+  // The places whose farthest one is listed: the tubs, then the Meat Mound.
+  var FARTHEST = TUBS.concat([['Meat Mound', 'Meat', '']]);
+
+  // Point-of-interest categories that are normal; anything else is listed as unusual.
+  var KNOWN_POI = ['Accursed Oven', 'Cardboard Box', 'Cold Tub', 'Damned Elf', 'Doorways', 'Gem Vein',
+    'Giant Vein of Gems', 'Helletype Terminal', 'Hot Tub', 'Meat Mound', 'Pile of Cold Gems', 'Pile of Hot Gems',
+    'Pile of Sleaze Gems', 'Pile of Spooky Gems', 'Pile of Stench Gems', 'Sleaze Tub', 'Sober Demon',
+    'Spooky Tub', 'Stench Tub', 'Whiteboard'];
+  // Titles a known category's entries may have besides their room's name.
+  var KNOWN_TITLES = { Doorways: ['A Tear in the World'] };
+
+  // The unusual entries in acc, as { kind, text, xy }: a point of interest in a category not in KNOWN_POI,
+  // or titled other than its room (its title is the text before ", in "); a room to fight not named
+  // "The A B C (1)"; a place to dig not "Dig through, next to ...".
+  function unusualIn(acc) {
+    var out = [];
+    Object.keys(acc.poi || {}).forEach(function (category) {
+      acc.poi[category].forEach(function (spot) {
+        var title = spot.t === spot.n ? '' : spot.t.split(', in ')[0];
+        var known = KNOWN_POI.indexOf(category) >= 0
+          && (title === '' || (KNOWN_TITLES[category] || []).indexOf(title) >= 0);
+        if (!known) out.push({ kind: category, text: spot.t, xy: spot.xy });
+      });
+    });
+    Object.keys(acc.fight || {}).forEach(function (letter) {
+      acc.fight[letter].forEach(function (room) {
+        if (!/^The \S+ \S+ \S+ \(1\)$/.test(room.t)) out.push({ kind: 'Room to fight', text: room.t, xy: room.xy });
+      });
+    });
+    Object.keys(acc.dig || {}).forEach(function (letter) {
+      acc.dig[letter].forEach(function (spot) {
+        if (spot.t.indexOf('Dig through, next to ') !== 0) out.push({ kind: 'Place to dig', text: spot.t, xy: spot.xy });
+      });
+    });
+    return out;
+  }
+
+  // From win's accessible-mode lists: { rooms: every fight room as { n: name, xy: "x, y" },
+  // tubs: { "Cold Tub": [{ n, xy }, ...], ... }, unusual: see unusualIn, counted: a summary }, or null.
+  function roomsIn(win) {
+    var acc;
+    try { acc = typeof win.c26acc === 'function' ? win.c26acc() : null; } catch (e) { return null; }
+    if (!acc || !acc.fight) return null;
+    var out = { rooms: [], tubs: {} };
+    Object.keys(acc.fight).forEach(function (letter) {
+      acc.fight[letter].forEach(function (room) { out.rooms.push({ n: room.n, xy: room.xy }); });
+    });
+    FARTHEST.forEach(function (tub) {
+      out.tubs[tub[0]] = ((acc.poi && acc.poi[tub[0]]) || []).map(function (spot) { return { n: spot.n, xy: spot.xy }; });
+    });
+    out.unusual = unusualIn(acc);
+    out.counted = countOf(acc.poi) + ' points of interest, ' + countOf(acc.fight) + ' rooms to fight, '
+      + countOf(acc.dig) + ' places to dig';
+    return out;
+  }
+
+  function mapLoaded(win) {
+    try { return typeof win.c26roominfo === 'function' && !!win.c26roominfo(START_ROOM); } catch (e) { return false; }
+  }
+
+  // The page saves its mode in localStorage ("c26acc"), and every open copy of the page follows that
+  // setting. In the hidden copy, writes to it are ignored, so the visible map never changes mode.
+  function keepModeToItself(win) {
+    try {
+      var storage = win.Storage.prototype, setItem = storage.setItem, removeItem = storage.removeItem;
+      storage.setItem = function (key, value) { if (key !== 'c26acc') return setItem.call(this, key, value); };
+      storage.removeItem = function (key) { if (key !== 'c26acc') return removeItem.call(this, key); };
+    } catch (e) {}
+  }
+
+  // Calls then(data) with the rooms and tubs (see roomsIn), or then(null) after a minute. A fresh hidden
+  // copy of the page builds the list each time: a page's own list keeps points of interest already used.
+  // A copy that opens in accessible mode gives its list straight away; one that opens on the map switches.
+  function loadRooms(then) {
+    var frame = document.createElement('iframe');
+    frame.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; border: 0;';
+    frame.src = '/crimbo26.php' + HARVEST;
+    document.body.appendChild(frame);
+    var stage = 0, tries = 0, list = null;
+    var wait = setInterval(function () {
+      var win = frame.contentWindow, toggle = win && win.document.getElementById('acctoggle');
+      if (stage === 0 && (list = roomsIn(win))) {
+        stage = 2; // already in accessible mode (the remembered mode): the list is there, no switching
+      } else if (stage === 0 && toggle && mapLoaded(win)) {
+        keepModeToItself(win);
+        toggle.click();
+        stage = 1;
+      } else if (stage === 1 && roomsIn(win)) {
+        list = roomsIn(win);
+        toggle.click(); // back to the map, so the remembered mode stays "map"
+        stage = 2;
+      } else if (stage === 2 || ++tries > 240) {
+        clearInterval(wait);
+        frame.remove();
+        then(list);
+      }
+    }, 250);
+  }
+
+  function dotted(letters) { return letters.split('').join('.') + '.'; }
+
+  function padLeft(value, width) {
+    var text = String(value);
+    while (text.length < width) text = ' ' + text;
+    return text;
+  }
+
+  function element(doc, tag, text) {
+    var node = doc.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // A table of the farthest tub of each type and the farthest Meat Mound: type, what it gives, room,
+  // position, distance.
+  function renderTubs(doc, root, tubs) {
+    root.appendChild(element(doc, 'h3', 'Farthest tubs and Meat Mound'));
+    var table = element(doc, 'table');
+    FARTHEST.forEach(function (tub) {
+      var best = null;
+      (tubs[tub[0]] || []).forEach(function (spot) {
+        var xy = spot.xy.split(',').map(Number), squared = xy[0] * xy[0] + xy[1] * xy[1];
+        if (!best || squared > best.squared) best = { name: spot.n, x: xy[0], y: xy[1], squared: squared };
+      });
+      if (best) best.distance = Math.sqrt(best.squared);   // compared squared; one root for the winner
+      var row = element(doc, 'tr');
+      row.appendChild(element(doc, 'td', tub[0]));
+      row.appendChild(element(doc, 'td', tub[1] + (tub[2] ? ' (' + tub[2] + ')' : '')));
+      if (!best) {
+        row.appendChild(element(doc, 'td', 'none known'));
+      } else {
+        row.appendChild(element(doc, 'td', best.name));
+        var where = element(doc, 'td');
+        where.className = 'num';
+        where.appendChild(centreLink(doc, best.x, best.y, best.x + ', ' + best.y));
+        row.appendChild(where);
+        var distance = element(doc, 'td', best.distance.toFixed(1));
+        distance.className = 'num';
+        row.appendChild(distance);
+      }
+      table.appendChild(row);
+    });
+    root.appendChild(table);
+  }
+
+  function countOf(groups) {
+    return Object.keys(groups || {}).reduce(function (sum, key) { return sum + groups[key].length; }, 0);
+  }
+
+  // The unusual entries, farthest first: kind, text, position, distance.
+  function renderUnusual(doc, root, data) {
+    root.appendChild(element(doc, 'h3', 'Unusual: ' + data.unusual.length));
+    if (!data.unusual.length) {
+      root.appendChild(element(doc, 'p', 'None right now (checked ' + data.counted + ').'));
+      return;
+    }
+    var table = element(doc, 'table');
+    data.unusual
+      .map(function (entry) { var xy = entry.xy.split(',').map(Number); return { kind: entry.kind, text: entry.text, x: xy[0], y: xy[1], distance: Math.hypot(xy[0], xy[1]) }; })
+      .sort(function (a, b) { return b.distance - a.distance; })
+      .forEach(function (entry) {
+        var row = element(doc, 'tr');
+        row.appendChild(element(doc, 'td', entry.kind));
+        row.appendChild(element(doc, 'td', entry.text));
+        var where = element(doc, 'td');
+        where.className = 'num';
+        where.appendChild(centreLink(doc, entry.x, entry.y, entry.x + ', ' + entry.y));
+        row.appendChild(where);
+        var distance = element(doc, 'td', entry.distance.toFixed(1));
+        distance.className = 'num';
+        row.appendChild(distance);
+        table.appendChild(row);
+      });
+    root.appendChild(table);
+  }
+
+  // A link that centres the map on room (x, y).
+  function centreLink(doc, x, y, text) {
+    var link = element(doc, 'a', text);
+    link.href = '#';
+    link.title = 'Centre the map here';
+    link.onclick = function () { location.hash = '#' + (x + 0.5) + ',' + (y + 0.5) + ',225'; return false; };
+    return link;
+  }
+
+  // Fills root (in document doc) with the extras box, the farthest tubs and one table per set of letters.
+  function render(doc, root, data, extras) {
+    root.textContent = '';
+    if (!data) {
+      root.appendChild(element(doc, 'p', 'Could not get the room list: the labyrinth map did not load.'));
+      return;
+    }
+    var list = data.rooms;
+
+    var form = element(doc, 'p');
+    form.appendChild(doc.createTextNode('More letters (e.g. ROM XYZ): '));
+    var input = element(doc, 'input');
+    input.value = extras.join(' ');
+    input.size = 30;
+    var go = element(doc, 'button', 'Go');
+    go.onclick = function () { render(doc, root, data, parseExtras(input.value)); };
+    input.onkeydown = function (event) { if (event.key === 'Enter') go.onclick(); };
+    var rerun = element(doc, 'button', 'Re-run');
+    rerun.title = 'Get the labyrinth\u2019s rooms and tubs again, then redraw';
+    rerun.onclick = function () {
+      var extrasNow = parseExtras(input.value);
+      root.textContent = 'Loading the labyrinth\u2019s rooms\u2026';
+      loadRooms(function (fresh) { render(doc, root, fresh, extrasNow); });
+    };
+    form.appendChild(input);
+    form.appendChild(go);
+    form.appendChild(doc.createTextNode(' '));
+    form.appendChild(rerun);
+    form.appendChild(element(doc, 'span', '  ' + list.length + ' rooms, ' + new Date().toLocaleTimeString()));
+    root.appendChild(form);
+    if (settings.farthest) renderTubs(doc, root, data.tubs);
+
+    var own = settings.letters ? [[settings.letters, 'your name']] : [];
+    own.concat(settings.extra.concat(extras).map(function (letters) { return [letters, '']; })).forEach(function (set) {
+      var hits = matches(list, set[0]);
+      root.appendChild(element(doc, 'h3', dotted(set[0]) + (set[1] ? ' (' + set[1] + ')' : '') + ': ' + hits.length));
+      if (!hits.length) return;
+      var farthest = Math.max.apply(null, hits.map(function (hit) { return hit.distance; }));
+      var xWidth = Math.max.apply(null, hits.map(function (hit) { return String(hit.x).length; }));
+      var yWidth = Math.max.apply(null, hits.map(function (hit) { return String(hit.y).length; }));
+      var table = element(doc, 'table');
+      hits.forEach(function (hit) {
+        var row = element(doc, 'tr');
+        row.appendChild(element(doc, 'td', dotted(hit.initials)));
+        row.appendChild(element(doc, 'td', hit.name));
+        var kind = element(doc, 'td', hit.element || 'Default');
+        if (hit.element) kind.style.color = hl.ELEMENT_COLORS[hit.element];
+        row.appendChild(kind);
+        row.appendChild(element(doc, 'td', hit.distance === farthest ? '*' : ''));
+        var where = element(doc, 'td');
+        where.appendChild(centreLink(doc, hit.x, hit.y, padLeft(hit.x, xWidth) + ', ' + padLeft(hit.y, yWidth)));
+        where.className = 'num';
+        row.appendChild(where);
+        var distance = element(doc, 'td', hit.distance.toFixed(1));
+        distance.className = 'num';
+        row.appendChild(distance);
+        table.appendChild(row);
+      });
+      root.appendChild(table);
+    });
+    if (settings.unusual) renderUnusual(doc, root, data);
+  }
+
+  function parseExtras(text) {
+    return text.toUpperCase().split(/[^A-Z]+/).filter(function (letters) { return letters.length > 0; });
+  }
+
+  // The report's look, for everything inside scope (a CSS selector).
+  function css(scope) {
+    return scope + ' { background: #1a1a1a; color: #dcdcdc; font: 13px monospace; }'
+      + ' ' + scope + ' h3 { margin: 16px 0 4px; font-size: 14px; }'
+      + ' ' + scope + ' table { border-collapse: collapse; }'
+      + ' ' + scope + ' td { padding: 1px 10px 1px 0; }'
+      + ' ' + scope + ' td.num { text-align: right; white-space: pre; }'
+      + ' ' + scope + ' a { color: #8ab4f8; }'
+      + ' ' + scope + ' input, ' + scope + ' button { background: #333; color: #dcdcdc; border: 1px solid #666; }';
+  }
+
+  // Opens (or reuses) the report window and shows "Loading..."; null if the browser blocked it.
+  function openPopup() {
+    var popup = window.open('', POPUP, 'width=720,height=800,scrollbars=yes,resizable=yes');
+    if (!popup) return null;
+    var doc = popup.document;
+    if (!doc.getElementById('initialsStyle')) {
+      doc.title = 'Labyrinth initials';
+      var style = element(doc, 'style', css('body') + ' body { margin: 12px; }');
+      style.id = 'initialsStyle';
+      doc.head.appendChild(style);
+    }
+    doc.body.textContent = 'Loading the labyrinth’s rooms…';
+    return popup;
+  }
+
+  function showInPopup(popup, list) {
+    if (popup.closed) return;
+    render(popup.document, popup.document.body, list, []);
+    popup.focus();
+  }
+
+  // The report as a panel on the map, for when it opens by itself and the browser blocks the popup.
+  function showPanel(list) {
+    if (document.getElementById('initialspanel')) return;
+    document.head.appendChild(element(document, 'style', css('#initialspanel')));
+    var panel = element(document, 'div');
+    panel.id = 'initialspanel';
+    panel.style.cssText = 'position: fixed; top: 70px; right: 12px; z-index: 20; max-height: 80vh; overflow: auto;'
+      + ' padding: 8px 12px; border: 1px solid #666;';
+    var close = element(document, 'button', '✕');
+    close.title = 'Close';
+    close.style.cssText = 'float: right;';
+    close.onclick = function () { panel.remove(); };
+    var content = element(document, 'div');
+    panel.appendChild(close);
+    panel.appendChild(content);
+    document.body.appendChild(panel);
+    render(document, content, list, []);
+  }
+
+  // The "Initials" link: the popup opens at once (a click allows it), and fills in when the rooms arrive.
+  function onLinkClick() {
+    var popup = openPopup();
+    loadRooms(function (list) {
+      if (popup) showInPopup(popup, list);
+      else showPanel(list);
+    });
+  }
+
+  // After a login: once this page's map has loaded, gets the rooms, then tries a popup, else a panel.
+  function showAfterLogin() {
+    var tries = 0;
+    var wait = setInterval(function () {
+      if (mapLoaded(window) || ++tries > 60) {
+        clearInterval(wait);
+        loadRooms(function (list) {
+          if (!list) return;
+          var popup = openPopup();
+          if (popup) showInPopup(popup, list);
+          else showPanel(list);
+        });
+      }
+    }, 500);
+  }
+
+  function addLink() {
+    var toggle = document.getElementById('acctoggle');
+    if (!toggle || document.getElementById('initialslink')) return;
+    var link = document.createElement('a');
+    link.id = 'initialslink';
+    link.href = '#';
+    link.textContent = 'Initials';
+    link.style.marginRight = '1em';
+    link.onclick = function () { onLinkClick(); return false; };
+    toggle.parentNode.insertBefore(link, toggle);
+  }
+
+  function start() {
+    if (hl.isHiddenCopy() || location.hash === HARVEST) return; // the hidden copy: no link, no report
+    addLink();
+    if (settings.showNow) showAfterLogin();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+});
