@@ -102,3 +102,22 @@ string hl_settings_json(boolean show_now) {
 		+ ", \"letters\": \"" + hl_json_escape(hl_letters_from_name(my_name())) + "\", \"extra\": [" + extra + "]}"
 		+ ", \"links\": {" + hl_json_bool("on", hl_is_on("links")) + "}}";
 }
+
+// Saves the settings form. Only known switches are read: a feature is on only when its field is exactly "on",
+// and a part is saved only when its feature is ticked (a greyed-out part isn't sent and keeps its value).
+// Extra letters keep only valid sets. Returns the refused sets, space-separated ("" if none).
+string hl_apply_form(string[string] fields) {
+	foreach i, name in HL_SWITCHES {
+		int dot = index_of(name, ".");
+		if (dot > 0 && fields[substring(name, 0, dot)] != "on") continue;
+		set_property(hl_pref(name), fields[name] == "on" ? "true" : "false");
+	}
+	string kept = "", refused = "";
+	foreach i, word in split_string(fields["initials.extra"], " ") {
+		if (word == "") continue;
+		if (hl_three_different_letters(to_upper_case(word))) kept += (kept == "" ? "" : " ") + to_upper_case(word);
+		else refused += (refused == "" ? "" : " ") + word;
+	}
+	set_property(hl_pref("initials.extra"), kept);
+	return refused;
+}

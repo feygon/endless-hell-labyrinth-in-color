@@ -84,6 +84,47 @@ void test_switches() {
 	check("switch list", count(HL_SWITCHES) == 13);
 }
 
+
+// Saves and restores every package preference around a form test.
+string[string] hl_saved_prefs() {
+	string[string] saved;
+	foreach i, name in HL_SWITCHES saved[name] = get_property(hl_pref(name));
+	saved["initials.extra"] = get_property(hl_pref("initials.extra"));
+	saved["afterScript"] = get_property(hl_pref("afterScript"));
+	return saved;
+}
+
+void hl_restore_prefs(string[string] saved) {
+	foreach name, value in saved set_property(hl_pref(name), value);
+}
+
+void test_form() {
+	string[string] saved = hl_saved_prefs();
+	foreach i, name in HL_SWITCHES set_property(hl_pref(name), "");
+	set_property(hl_pref("outline.glow"), "false");
+	string[string] form;
+	form["outline"] = "";          // unticked: its parts are not sent
+	form["colors"] = "yes";        // not exactly "on"
+	form["finds"] = "on";
+	form["initials"] = "on";
+	form["initials.farthest"] = "on";
+	form["initials.extra"] = "abc AAB xyz";
+	form["afterScript"] = "evil.ash";
+	form["bogus"] = "on";
+	string refused = hl_apply_form(form);
+	check("form feature unticked is off", get_property(hl_pref("outline")) == "false");
+	check("form keeps parts of an unticked feature", get_property(hl_pref("outline.glow")) == "false"
+		&& get_property(hl_pref("outline.ticks")) == "");
+	check("form 'yes' is off", get_property(hl_pref("colors")) == "false");
+	check("form 'on' is on", get_property(hl_pref("finds")) == "true");
+	check("form part of a ticked feature saved", get_property(hl_pref("initials.farthest")) == "true"
+		&& get_property(hl_pref("initials.unusual")) == "false");
+	check("form extra letters validated", get_property(hl_pref("initials.extra")) == "ABC XYZ");
+	check("form names refused sets", contains_text(refused, "AAB"));
+	check("form ignores afterScript", get_property(hl_pref("afterScript")) == saved["afterScript"]);
+	hl_restore_prefs(saved);
+}
+
 void main() {
 	test_letters();
 	test_sets();
@@ -91,6 +132,7 @@ void main() {
 	test_hook_names();
 	test_vein_and_json();
 	test_switches();
+	test_form();
 	string summary = passed + " passed, " + failed + " failed";
 	print(summary, failed == 0 ? "green" : "red");
 	logprint("hell_labyrinth_test: " + summary);
