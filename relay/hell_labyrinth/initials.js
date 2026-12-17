@@ -36,7 +36,18 @@ function matches(list, letters) {
     });
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches };
+// Letter sets typed in the report: only sets of three different letters can match a room (a room's three words
+// never share a first letter), so others are refused rather than shown as empty lists.
+function splitSets(text) {
+  var kept = [], refused = [];
+  String(text).toUpperCase().split(/[^A-Z]+/).filter(function (set) { return set.length > 0; }).forEach(function (set) {
+    var different = set.length === 3 && set[0] !== set[1] && set[0] !== set[2] && set[1] !== set[2];
+    (different ? kept : refused).push(set);
+  });
+  return { kept: kept, refused: refused };
+}
+
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -265,6 +276,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     form.appendChild(doc.createTextNode(' '));
     form.appendChild(rerun);
     form.appendChild(element(doc, 'span', '  ' + list.length + ' rooms, ' + new Date().toLocaleTimeString()));
+    var refused = splitSets(input.value).refused;
+    if (refused.length) form.appendChild(element(doc, 'div', 'Not used (each set needs three different letters): ' + refused.join(' ')));
     root.appendChild(form);
     if (settings.farthest) renderTubs(doc, root, data.tubs);
 
@@ -299,9 +312,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     if (settings.unusual) renderUnusual(doc, root, data);
   }
 
-  function parseExtras(text) {
-    return text.toUpperCase().split(/[^A-Z]+/).filter(function (letters) { return letters.length > 0; });
-  }
+  function parseExtras(text) { return splitSets(text).kept; }
+
 
   // The report's look, for everything inside scope (a CSS selector).
   function css(scope) {

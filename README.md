@@ -57,7 +57,7 @@ Features and parts:
 
 Since there can be only one `crimbo26.ash`, two settings let you add your own code. Set them with `set` in the gCLI. **Hook scripts run with your full KoLmafia access: name only scripts you trust.**
 
-- `hellLabyrinth.afterScript`: an ASH script, run with no arguments as the override's last step on every labyrinth request. Its `main` must take no parameters. It can read `hellLabyrinth.lastAction` (`map`, `poi`, `adventure`, `leave` or `other`) and `hellLabyrinth.lastRoom` (`x,y`, the last room fought in). On map loads it runs before the page is sent; on actions, before KoLmafia sends the request to KoL, so it can't see a fight's result. It must not write output, visit pages or take game actions. If it fails or aborts, KoLmafia's red "aborted" status may show.
+- `hellLabyrinth.afterScript`: an ASH script, run with no arguments as the override's last step on map loads, points of interest, fights and leaving (not the map's own data requests). Its `main` must take no parameters. It can read `hellLabyrinth.lastAction` (`map`, `poi`, `adventure`, `leave` or `other`) and `hellLabyrinth.lastRoom` (`x,y`, the last room fought in). On map loads it runs before the page is sent; on actions, before KoLmafia sends the request to KoL, so it can't see a fight's result. It must not write output, visit pages or take game actions. If it fails or aborts, KoLmafia's red "aborted" status may show.
 - `hellLabyrinth.extraJs`: space-separated `.js` files in `relay/`, added at the end of the map page. Once the features have started, the page fires `hellLabyrinth:ready` on `window`, with the settings as `event.detail`.
 
 Names are letters, digits, `_` and `-` only, and can't start with `crimbo26`, `relay_` or `hell_labyrinth`.

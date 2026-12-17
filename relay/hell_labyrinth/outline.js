@@ -185,5 +185,5 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
     if (parts.ticks) g.stroke(ticks);
   }
 
-  hl.safeFrame('outline', frame);
+  hl.safeFrame('outline', frame, function () { if (canvas) canvas.remove(); });
 });

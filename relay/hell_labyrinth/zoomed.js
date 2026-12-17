@@ -102,5 +102,5 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
     }
     drawLabels(g, b, s);
     if (parts.reddots) drawTowers(g, b, s, now);
-  });
+  }, function () { if (overlay) overlay.remove(); });
 });

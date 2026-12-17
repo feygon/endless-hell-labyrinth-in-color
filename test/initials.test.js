@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
-const { initialsOf, matches } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
+const { initialsOf, matches, splitSets } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
 
 const rooms = [
   { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '96, 173' },
@@ -24,6 +24,9 @@ module.exports = {
     assert.strictEqual(byName['The Gas-Fired Napalm Orphanage (1)'], 'Hot');
     assert.strictEqual(byName['The Grody Odor Nursery (1)'], 'Stench');
     assert.strictEqual(byName['The Grody Oblivion Nursery (1)'], null);
+  },
+  'extra sets keep only three different letters': () => {
+    assert.deepStrictEqual(splitSets('abc AAB abcd xyz ROM'), { kept: ['ABC', 'XYZ', 'ROM'], refused: ['AAB', 'ABCD'] });
   },
   'other rooms are left out': () => assert.strictEqual(matches(rooms, 'HBI').length, 1)
 };

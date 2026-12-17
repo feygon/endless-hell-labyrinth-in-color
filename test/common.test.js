@@ -67,6 +67,14 @@ module.exports = {
     t.restore();
     assert.strictEqual(calls, 3);
   },
+  'safeFrame runs the cleanup after an exception': () => {
+    const t = load({ version: 1 });
+    let cleaned = 0;
+    t.hl.safeFrame('outline', () => { throw new Error('boom'); }, () => { cleaned++; });
+    while (t.frames.length) t.frames.shift()(0);
+    t.restore();
+    assert.strictEqual(cleaned, 1);
+  },
   'patchOnce runs its function once': () => {
     const t = load({ version: 1 });
     let calls = 0;

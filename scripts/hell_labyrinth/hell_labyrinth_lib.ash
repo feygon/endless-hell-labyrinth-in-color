@@ -58,6 +58,11 @@ string hl_action_name(string action) {
 	return "other";
 }
 
+// The after-script runs for map loads, points of interest, fights and leaving, not for the map's data requests.
+boolean hl_hook_runs_for(string action) {
+	return action != "other";
+}
+
 boolean hl_room_ok(string pos) {
 	return create_matcher("^-?\\d+,-?\\d+$", pos).find();
 }

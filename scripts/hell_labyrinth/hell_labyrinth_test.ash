@@ -37,6 +37,9 @@ void test_actions_and_rooms() {
 	check("action adventure", hl_action_name("adventure") == "adventure");
 	check("action leave", hl_action_name("leave") == "leave");
 	check("action crafted", hl_action_name("x;echo INJECTED") == "other");
+	check("hook runs for map", hl_hook_runs_for("map"));
+	check("hook runs for adventure", hl_hook_runs_for("adventure"));
+	check("hook skips map data requests", !hl_hook_runs_for("other"));
 	check("room 130,186", hl_room_ok("130,186"));
 	check("room -9,0", hl_room_ok("-9,0"));
 	check("room 1,2;x", !hl_room_ok("1,2;x"));

@@ -17,7 +17,7 @@ void hl_report_bad_hook(string message) {
 // The player's after-script, run last with no arguments; it reads lastAction and lastRoom.
 void hl_run_after_script() {
 	string name = get_property(hl_pref("afterScript"));
-	if (name == "") return;
+	if (name == "" || !hl_hook_runs_for(get_property(hl_pref("lastAction")))) return;
 	if (!hl_hook_name_ok(name, "ash")) {
 		hl_report_bad_hook("afterScript \"" + name + "\" is not an allowed name; ignored.");
 		return;

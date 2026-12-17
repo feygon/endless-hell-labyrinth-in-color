@@ -26,11 +26,16 @@
     catch (e) { hl.status[file] = 'failed'; console.warn('hell_labyrinth: ' + file + ' failed: ' + e); }
   };
 
-  // Calls fn(now) every animation frame until it throws once.
-  hl.safeFrame = function (feature, fn) {
+  // Calls fn(now) every animation frame until it throws once; then cleanup() (e.g. clearing the feature's
+  // canvas) so nothing stale stays on the map.
+  hl.safeFrame = function (feature, fn, cleanup) {
     function loop(now) {
       try { fn(now); }
-      catch (e) { console.warn('hell_labyrinth: ' + feature + ' stopped: ' + e); return; }
+      catch (e) {
+        console.warn('hell_labyrinth: ' + feature + ' stopped: ' + e);
+        if (cleanup) { try { cleanup(); } catch (ignored) {} }
+        return;
+      }
       root.requestAnimationFrame(loop);
     }
     root.requestAnimationFrame(loop);
