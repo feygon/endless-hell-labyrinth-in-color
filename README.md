@@ -4,13 +4,13 @@ A KoLmafia relay script for the Crimbo 2026 Endless Hell Labyrinth map. It makes
 
 ## Install
 
-In KoLmafia: **Scripts → Script Manager**, find **Endless Hell Labyrinth - IN COLOR**, click **Install**. Or in the gCLI:
+In the KoLmafia gCLI:
 
 ```
 git checkout https://github.com/feygon/endless-hell-labyrinth-in-color release
 ```
 
-Then open the labyrinth in the relay browser. Requires KoLmafia r29521 or later.
+It isn't in Script Manager's list of new scripts, but once installed it shows up there for update and delete. Then open the labyrinth in the relay browser. Requires KoLmafia r29521 or later.
 
 **Before installing:** KoLmafia runs one override per page. If you already have a `relay/crimbo26.ash` from another script, back it up: this replaces it, and uninstalling deletes it, so put your backup back afterwards.
 
