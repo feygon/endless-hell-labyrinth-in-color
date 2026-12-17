@@ -34,7 +34,7 @@ string hl_settings_form(string message) {
 	string out = "<form method=\"post\" action=\"relay_HellLabyrinth.ash\">"
 		+ "<input type=\"hidden\" name=\"pwd\" value=\"" + my_hash() + "\">"
 		+ "<h1>" + hl_colored_title() + " <button type=\"submit\" name=\"save\" value=\"1\">Save</button></h1>";
-	if (message != "") out += "<p class=\"msg\">" + hl_html(message) + "</p>";
+	out += "<p class=\"msg\" id=\"hl_note\" aria-live=\"polite\">" + hl_html(message) + "</p>";
 	foreach i, name in HL_SWITCHES {
 		out += hl_checkbox(name);
 		if (name == "finds") out += hl_kinds_table();
@@ -58,7 +58,8 @@ string hl_kinds_table() {
 		boolean shown = true;
 		foreach j, h in hidden if (h == key) shown = false;
 		string show = hl_kind_hideable(key)
-			? "<input type=\"checkbox\" id=\"show_" + key + "\" name=\"show." + key + "\" data-feature=\"finds\"" + (shown ? " checked" : "") + ">"
+			? "<input type=\"checkbox\" id=\"show_" + key + "\" name=\"show." + key + "\" data-feature=\"finds\" aria-label=\"Show "
+				+ hl_html(HL_KIND[key].label) + " when zoomed out\"" + (shown ? " checked" : "") + ">"
 			: "<span class=\"dim\">" + (key == "veinmined" ? "with the row above" : "own switch") + "</span>";
 		out += "<tr><td><label for=\"color_" + key + "\">" + hl_html(HL_KIND[key].label) + "</label></td><td>" + show + "</td>"
 			+ "<td><input type=\"color\" id=\"color_" + key + "\" name=\"color." + key + "\" data-feature=\"finds\" value=\"" + colors[key] + "\"></td></tr>";
@@ -82,7 +83,15 @@ string hl_page_script() {
 	return "<script>document.querySelectorAll('.feature input').forEach(function (f) {"
 		+ " function sync() { document.querySelectorAll('[data-feature=\"' + f.name + '\"]').forEach(function (p) {"
 		+ " p.disabled = !f.checked; p.parentNode.style.opacity = f.checked ? 1 : 0.45; }); }"
-		+ " f.addEventListener('change', sync); sync(); });</script>";
+		+ " f.addEventListener('change', sync); sync(); });"
+		// Saves every change at once (the Save button stays for typed letters and as a fallback).
+		+ " var form = document.querySelector('form'), note = document.getElementById('hl_note'), timer = null;"
+		+ " function save() { var data = new FormData(form); data.append('save', '1');"
+		+ " fetch('relay_HellLabyrinth.ash', { method: 'POST', body: new URLSearchParams(data) })"
+		+ ".then(function (r) { note.textContent = r.ok ? 'Saved. Reload the labyrinth map to see it.' : 'Not saved; press Save.'; })"
+		+ ".catch(function () { note.textContent = 'Not saved; press Save.'; }); }"
+		+ " form.addEventListener('change', function (e) { if (e.target.type === 'text') return;"
+		+ " clearTimeout(timer); note.textContent = 'Saving...'; timer = setTimeout(save, 300); });</script>";
 }
 
 void main() {
