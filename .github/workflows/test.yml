@@ -1,0 +1,57 @@
+# Tests for Endless Hell Labyrinth - IN COLOR. Read-only: no secrets, no writes, no package installs.
+# The only third-party code is actions/checkout, pinned to a full commit SHA (not a movable tag).
+name: test
+
+on:
+  push:
+    branches: [main, release]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show Node version
+        run: node --version
+
+      - name: Syntax of every page script
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in relay/hell_labyrinth/*.js; do node --check "$f"; done
+
+      - name: Unit tests
+        if: hashFiles('test/run.js') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          node test/run.js
+
+      - name: Every page script carries the package version
+        if: hashFiles('test/check_versions.js') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          node test/check_versions.js
+
+      - name: Release holds only what KoLmafia installs
+        if: github.ref == 'refs/heads/release'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unexpected=$(git ls-files | grep -Ev '^(relay/|scripts/|README\.md$|LICENSE$|\.github/workflows/test\.yml$)' || true)
+          if [ -n "$unexpected" ]; then echo "Unexpected files on release:"; echo "$unexpected"; exit 1; fi

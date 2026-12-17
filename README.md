@@ -72,6 +72,6 @@ BSD 3-Clause, the same as KoLmafia. See `LICENSE`.
 
 ## AI assistance
 
-This change was written with AI assistance (Claude Opus 5.5) under the direction of the human author, a professional software developer of legacy WPF and .NET desktop applications dating back as far as 2003. This isn't vibe coding: the change was specified first, scored against a written requirements rubric (linked below), and reviewed by the author before submission.
+This change was written with AI assistance (Claude Opus 5.5) under the direction of the human author, a professional software developer of legacy WPF and .NET desktop applications dating back as far as 2003. This isn't vibe coding: the change was specified first, scored against a written requirements rubric, and reviewed by the author before submission.
 
-Rubric: https://github.com/feygon/KoLMafiaDiscussion/blob/<PINNED-COMMIT>/docs/rubric.md
+Rubric: https://feygon.github.io/KoLMafiaDiscussion/rubric
