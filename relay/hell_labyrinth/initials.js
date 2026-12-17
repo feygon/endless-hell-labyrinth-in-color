@@ -47,7 +47,25 @@ function splitSets(text) {
   return { kept: kept, refused: refused };
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets };
+// The Unusual heading's breakdown: portals and active guard towers always, then any other kind found.
+function unusualSummary(list) {
+  var NAMES = { 'Room to fight': ['room to fight', 'rooms to fight'], 'Place to dig': ['place to dig', 'places to dig'] };
+  function count(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  var portals = 0, towers = 0, others = {}, order = [];
+  list.forEach(function (entry) {
+    if (entry.kind === 'Portals') portals++;
+    else if (entry.tower) { if (entry.active) towers++; }
+    else { if (!(entry.kind in others)) { others[entry.kind] = 0; order.push(entry.kind); } others[entry.kind]++; }
+  });
+  var parts = [count(portals, 'portal', 'portals'), count(towers, 'active guard tower', 'active guard towers')];
+  order.forEach(function (kind) {
+    var names = NAMES[kind] || [kind.toLowerCase(), kind.toLowerCase()];
+    parts.push(count(others[kind], names[0], names[1]));
+  });
+  return parts.join(', ');
+}
+
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -76,19 +94,27 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   // The unusual entries in acc, as { kind, text, xy }: a point of interest in a category not in KNOWN_POI,
   // or titled other than its room (its title is the text before ", in "); a room to fight not named
   // "The A B C (1)"; a place to dig not "Dig through, next to ...".
-  function unusualIn(acc) {
+  function unusualIn(acc, win) {
     var out = [];
+    // Guard towers count as active until the page marks them spent (fallen).
+    function towerMark(entry) {
+      if (!/ Tower\b/.test(entry.text)) return entry;
+      var xy = entry.xy.split(',').map(Number);
+      entry.tower = true;
+      entry.active = !(win && typeof win.c26spent === 'function' && win.c26spent(xy[0], xy[1]));
+      return entry;
+    }
     Object.keys(acc.poi || {}).forEach(function (category) {
       acc.poi[category].forEach(function (spot) {
         var title = spot.t === spot.n ? '' : spot.t.split(', in ')[0];
         var known = KNOWN_POI.indexOf(category) >= 0
           && (title === '' || (KNOWN_TITLES[category] || []).indexOf(title) >= 0);
-        if (!known) out.push({ kind: category, text: spot.t, xy: spot.xy });
+        if (!known) out.push(towerMark({ kind: category, text: spot.t, xy: spot.xy }));
       });
     });
     Object.keys(acc.fight || {}).forEach(function (letter) {
       acc.fight[letter].forEach(function (room) {
-        if (!/^The \S+ \S+ \S+ \(1\)$/.test(room.t)) out.push({ kind: 'Room to fight', text: room.t, xy: room.xy });
+        if (!/^The \S+ \S+ \S+ \(1\)$/.test(room.t)) out.push(towerMark({ kind: 'Room to fight', text: room.t, xy: room.xy }));
       });
     });
     Object.keys(acc.dig || {}).forEach(function (letter) {
@@ -112,7 +138,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     FARTHEST.forEach(function (tub) {
       out.tubs[tub[0]] = ((acc.poi && acc.poi[tub[0]]) || []).map(function (spot) { return { n: spot.n, xy: spot.xy }; });
     });
-    out.unusual = unusualIn(acc);
+    out.unusual = unusualIn(acc, win);
     out.counted = countOf(acc.poi) + ' points of interest, ' + countOf(acc.fight) + ' rooms to fight, '
       + countOf(acc.dig) + ' places to dig';
     return out;
@@ -214,7 +240,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
 
   // The unusual entries, farthest first: kind, text, position, distance.
   function renderUnusual(doc, root, data) {
-    root.appendChild(element(doc, 'h3', 'Unusual: ' + data.unusual.length));
+    root.appendChild(element(doc, 'h3', 'Unusual: ' + data.unusual.length + ' (' + unusualSummary(data.unusual) + ')'));
     if (!data.unusual.length) {
       root.appendChild(element(doc, 'p', 'None right now (checked ' + data.counted + ').'));
       return;

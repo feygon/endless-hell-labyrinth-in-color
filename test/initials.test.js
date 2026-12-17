@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
-const { initialsOf, matches, splitSets } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
+const { initialsOf, matches, splitSets, unusualSummary } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
 
 const rooms = [
   { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '96, 173' },
@@ -27,6 +27,21 @@ module.exports = {
   },
   'extra sets keep only three different letters': () => {
     assert.deepStrictEqual(splitSets('abc AAB abcd xyz ROM'), { kept: ['ABC', 'XYZ', 'ROM'], refused: ['AAB', 'ABCD'] });
+  },
+  'unusual summary with only portals': () => {
+    const four = [1, 2, 3, 4].map(() => ({ kind: 'Portals', text: 'A Tear in the World, in X' }));
+    assert.strictEqual(unusualSummary(four), '4 portals, 0 active guard towers');
+  },
+  'unusual summary counts active towers and adds other kinds': () => {
+    const list = [
+      { kind: 'Portals', text: 'A Tear in the World' },
+      { kind: 'Towers', text: 'The Balor Tower', tower: true, active: true },
+      { kind: 'Towers', text: 'The Flesh Tower', tower: true, active: false },
+      { kind: 'Room to fight', text: 'The Odd Room' },
+      { kind: 'Room to fight', text: 'The Other Room' },
+      { kind: 'Place to dig', text: 'Dig here' }
+    ];
+    assert.strictEqual(unusualSummary(list), '1 portal, 1 active guard tower, 2 rooms to fight, 1 place to dig');
   },
   'other rooms are left out': () => assert.strictEqual(matches(rooms, 'HBI').length, 1)
 };
