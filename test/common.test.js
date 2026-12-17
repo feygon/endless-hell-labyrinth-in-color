@@ -108,6 +108,13 @@ module.exports = {
     t.restore();
     assert.deepStrictEqual(r, [true, true, false]);
   },
+  'pixel scale from the map canvas, measured each time': () => {
+    const t = load({ version: 1 });
+    const r = [t.hl.pixelScale({ width: 2880, clientWidth: 1920 }), t.hl.pixelScale({ width: 1920, clientWidth: 1920 }),
+      t.hl.pixelScale({ width: 1920, clientWidth: 0 })];
+    t.restore();
+    assert.deepStrictEqual(r, [1.5, 1, 1]);
+  },
   'patchOnce runs its function once': () => {
     const t = load({ version: 1 });
     let calls = 0;
