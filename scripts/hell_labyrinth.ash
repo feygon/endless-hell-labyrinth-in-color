@@ -5,7 +5,7 @@ import <hell_labyrinth/hell_labyrinth_lib.ash>
 string HL_HELLO_TO = "Altoona Brownsdottr";
 
 void hl_help() {
-	print("Endless Hell Labyrinth - IN COLOR, version " + HL_VERSION, "blue");
+	print_html("<b>" + hl_colored_title() + "</b>, version " + HL_VERSION);
 	print_html("<pre>"
 		+ "hell_labyrinth help                      this list\n"
 		+ "hell_labyrinth status                    every feature and part, your letters, today's vein, hooks\n"
@@ -15,12 +15,19 @@ void hl_help() {
 		+ "hell_labyrinth letters &lt;SET&gt; [&lt;SET&gt;...]  extra initials (three different letters each), e.g. ABC XYZ\n"
 		+ "hell_labyrinth letters clear             remove the extra initials\n"
 		+ "hell_labyrinth vein used | unused        set today's Giant Vein of Gems state by hand\n"
+		+ "hell_labyrinth hide &lt;find&gt;               don't show a kind of find when zoomed out, e.g. hide meat mound\n"
+		+ "hell_labyrinth show &lt;find&gt;               show it again\n"
+		+ "hell_labyrinth color &lt;find&gt; &lt;#rrggbb&gt;    its color, e.g. color gem vein #8888ff\n"
+		+ "hell_labyrinth colors reset              every find back to its default color\n"
 		+ "hell_labyrinth hello                     tell the author you're using it: one short kmail, once\n\n"
 		+ "Features and parts:\n"
 		+ "  outline   outline.ticks   outline.glow\n"
 		+ "  colors    finds    links\n"
 		+ "  zoomed    zoomed.reddots   zoomed.digthrough\n"
-		+ "  initials  initials.farthest   initials.unusual   initials.autoopen</pre>");
+		+ "  initials  initials.farthest   initials.unusual   initials.autoopen\n\n"
+		+ "Finds: gem vein, meat mound, damned elf, whiteboard, cardboard box, sober demon, accursed oven,\n"
+		+ "  giant vein, giant vein mined, dig through, unusual, towers (the last four can't be hidden here:\n"
+		+ "  a mined vein hides with giant vein; dig through and towers have their own switches)</pre>");
 }
 
 boolean hl_known_switch(string name) {
@@ -67,6 +74,26 @@ void hl_hello() {
 	}
 }
 
+void hl_hide_show(string words, boolean hide) {
+	string key = hl_kind_from_words(words);
+	if (key == "") { print("Unknown find \"" + words + "\". Type hell_labyrinth help for the list.", "red"); return; }
+	if (!hl_kind_hideable(key)) { print(HL_KIND[key].label + " can't be hidden here.", "red"); return; }
+	hl_set_kind_hidden(key, hide);
+	print(HL_KIND[key].label + (hide ? " hidden" : " shown") + " when zoomed out. Reload the labyrinth map to see it.");
+}
+
+void hl_color(string rest) {
+	int space = last_index_of(rest, " ");
+	string words = space > 0 ? substring(rest, 0, space) : "", color = space > 0 ? substring(rest, space + 1) : "";
+	string key = hl_kind_from_words(words);
+	if (key == "" || !hl_color_ok(color)) {
+		print("Usage: hell_labyrinth color <find> <#rrggbb>, e.g. color gem vein #8888ff", "red");
+		return;
+	}
+	hl_set_kind_color(key, to_lower_case(color));
+	print(HL_KIND[key].label + " is now " + to_lower_case(color) + ". Reload the labyrinth map to see it.");
+}
+
 void main(string args) {
 	string[int] words = split_string(args.to_lower_case(), " ");
 	string command = words[0];
@@ -85,5 +112,8 @@ void main(string args) {
 		set_property("_hellLabyrinth.giantVeinUsed", option == "used" ? "true" : "false");
 		print("Today's Giant Vein of Gems: " + (option == "used" ? "mined" : "not mined") + ".");
 	} else if (command == "hello") hl_hello();
+	else if (command == "hide" || command == "show") hl_hide_show(rest, command == "hide");
+	else if (command == "color") hl_color(rest);
+	else if (command == "colors" && option == "reset") { set_property(hl_pref("finds.colors"), ""); print("Every find is back to its default color."); }
 	else hl_help();
 }

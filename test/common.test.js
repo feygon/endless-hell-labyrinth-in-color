@@ -75,6 +75,39 @@ module.exports = {
     t.restore();
     assert.strictEqual(cleaned, 1);
   },
+  'find kinds from map labels': () => {
+    const t = load({ version: 1, finds: { on: true, giantVeinUsed: false, hidden: [], colors: {} } });
+    const k = t.hl.findKind;
+    t.restore();
+    assert.strictEqual(k('A Meat Mound'), 'meatmound');
+    assert.strictEqual(k('A Giant Vein of Gems'), 'vein');
+    assert.strictEqual(k('Dig through'), 'digthrough');
+    assert.strictEqual(k('A Strange Portal'), 'unusual');
+  },
+  'mined Giant Vein is its own kind': () => {
+    const t = load({ version: 1, finds: { on: true, giantVeinUsed: true, hidden: [], colors: {} } });
+    const kind = t.hl.findKind('A Giant Vein of Gems');
+    t.restore();
+    assert.strictEqual(kind, 'veinmined');
+  },
+  'player colors win, defaults otherwise': () => {
+    const t = load({ version: 1, finds: { on: true, giantVeinUsed: false, hidden: [], colors: { meatmound: '#112233' } } });
+    const a = t.hl.findColor('A Meat Mound'), b = t.hl.findColor('A Gem Vein'), c = t.hl.kindColor('towers');
+    t.restore();
+    assert.deepStrictEqual([a, b, c], ['#112233', '#0000ff', '#e00000']);
+  },
+  'colored finds off means plain red': () => {
+    const t = load({ version: 1, finds: { on: false, giantVeinUsed: false, hidden: [], colors: { meatmound: '#112233' } } });
+    const a = t.hl.findColor('A Meat Mound');
+    t.restore();
+    assert.strictEqual(a, '#ff0000');
+  },
+  'hidden kinds, with a hidden vein hiding the mined one too': () => {
+    const t = load({ version: 1, finds: { on: true, giantVeinUsed: true, hidden: ['meatmound', 'vein'], colors: {} } });
+    const r = [t.hl.findHidden('A Meat Mound'), t.hl.findHidden('A Giant Vein of Gems'), t.hl.findHidden('A Gem Vein')];
+    t.restore();
+    assert.deepStrictEqual(r, [true, true, false]);
+  },
   'patchOnce runs its function once': () => {
     const t = load({ version: 1 });
     let calls = 0;

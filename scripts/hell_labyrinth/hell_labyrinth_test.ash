@@ -85,6 +85,7 @@ void test_switches() {
 	set_property(feature, saved_feature);
 	set_property(part, saved_part);
 	check("switch list", count(HL_SWITCHES) == 13);
+	check("colored title", contains_text(hl_colored_title(), ">C</span>") && contains_text(hl_colored_title(), "#b040e0\">R</span>"));
 }
 
 
@@ -94,6 +95,8 @@ string[string] hl_saved_prefs() {
 	foreach i, name in HL_SWITCHES saved[name] = get_property(hl_pref(name));
 	saved["initials.extra"] = get_property(hl_pref("initials.extra"));
 	saved["afterScript"] = get_property(hl_pref("afterScript"));
+	saved["finds.hidden"] = get_property(hl_pref("finds.hidden"));
+	saved["finds.colors"] = get_property(hl_pref("finds.colors"));
 	return saved;
 }
 
@@ -128,6 +131,47 @@ void test_form() {
 	hl_restore_prefs(saved);
 }
 
+
+void test_kinds() {
+	string[string] saved = hl_saved_prefs();
+	check("kind meat mound", hl_kind_from_words("meat mound") == "meatmound");
+	check("kind A Gem Vein", hl_kind_from_words("A Gem Vein") == "gemvein");
+	check("kind giant vein mined", hl_kind_from_words("giant vein mined") == "veinmined");
+	check("kind giant vein", hl_kind_from_words("Giant Vein of Gems") == "vein");
+	check("kind dig through", hl_kind_from_words("dig through") == "digthrough");
+	check("kind unknown", hl_kind_from_words("banana") == "");
+	check("color ok", hl_color_ok("#8888ff") && hl_color_ok("#ABCDEF"));
+	check("color bad", !hl_color_ok("red") && !hl_color_ok("#12345") && !hl_color_ok("#1234567") && !hl_color_ok("#12345g"));
+	check("towers can't be hidden", !hl_kind_hideable("towers") && !hl_kind_hideable("digthrough") && hl_kind_hideable("meatmound"));
+	string saved_hidden = get_property(hl_pref("finds.hidden"));
+	string saved_colors = get_property(hl_pref("finds.colors"));
+	set_property(hl_pref("finds.hidden"), "meatmound gemvein banana towers");
+	set_property(hl_pref("finds.colors"), "meatmound=#112233 oven=red gemvein=#ABCDEF bad=#000000");
+	string[int] hidden = hl_hidden_kinds();
+	check("hidden kinds validated", count(hidden) == 2 && hidden[0] == "meatmound" && hidden[1] == "gemvein");
+	string[string] colors = hl_kind_colors();
+	check("colors validated", colors["meatmound"] == "#112233" && colors["gemvein"] == "#abcdef"
+		&& colors["oven"] == "#c45500" && colors["vein"] == "#ff0000" && !(colors contains "bad"));
+	string json = hl_settings_json(false);
+	check("json has hidden and colors", contains_text(json, "\"hidden\": [\"meatmound\", \"gemvein\"]")
+		&& contains_text(json, "\"meatmound\": \"#112233\""));
+	string[string] form;
+	form["finds"] = "on";
+	form["kinds"] = "1";
+	form["show.gemvein"] = "on";
+	form["color.meatmound"] = "#445566";
+	form["color.oven"] = "javascript:x";
+	hl_apply_form(form);
+	string[int] hidden_after = hl_hidden_kinds();
+	boolean meat_hidden = false, gem_hidden = false;
+	foreach i, k in hidden_after { if (k == "meatmound") meat_hidden = true; if (k == "gemvein") gem_hidden = true; }
+	check("form unticked show hides", meat_hidden && !gem_hidden);
+	check("form saves good colors only", hl_kind_colors()["meatmound"] == "#445566" && hl_kind_colors()["oven"] == "#c45500");
+	set_property(hl_pref("finds.hidden"), saved_hidden);
+	set_property(hl_pref("finds.colors"), saved_colors);
+	hl_restore_prefs(saved);
+}
+
 void main() {
 	test_letters();
 	test_sets();
@@ -136,6 +180,7 @@ void main() {
 	test_vein_and_json();
 	test_switches();
 	test_form();
+	test_kinds();
 	string summary = passed + " passed, " + failed + " failed";
 	print(summary, failed == 0 ? "green" : "red");
 	logprint("hell_labyrinth_test: " + summary);

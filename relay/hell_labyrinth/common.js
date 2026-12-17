@@ -90,6 +90,42 @@
     return both.length === 1 && hl.ELEMENT_COLORS[both[0]] ? both[0] : null;
   };
 
+
+  // Kinds of find on the map, by the label the page draws; anything else is "unusual". The default colors match
+  // the settings page; the player's choices come in settings.finds.colors.
+  var KIND_OF_LABEL = {
+    'A Gem Vein': 'gemvein', 'A Meat Mound': 'meatmound', 'A Damned Elf': 'elf', 'A Whiteboard': 'whiteboard',
+    'A Cardboard Box': 'cardboard', 'A Sober Demon': 'demon', 'An Accursed Oven': 'oven',
+    'A Giant Vein of Gems': 'vein', 'Dig through': 'digthrough'
+  };
+  var KIND_COLORS = {
+    gemvein: '#0000ff', meatmound: '#0000ff', elf: '#0000ff', whiteboard: '#008000', cardboard: '#008000',
+    demon: '#c45500', oven: '#c45500', vein: '#ff0000', veinmined: '#c45500', digthrough: '#0033dd',
+    unusual: '#ff0000', towers: '#e00000'
+  };
+  function finds() { var s = hl.settings(); return (s && s.finds) || {}; }
+
+  hl.findKind = function (text) {
+    var kind = KIND_OF_LABEL[text] || 'unusual';
+    return kind === 'vein' && finds().giantVeinUsed ? 'veinmined' : kind;
+  };
+
+  hl.kindColor = function (kind) {
+    var chosen = finds().colors || {};
+    return chosen[kind] || KIND_COLORS[kind] || '#ff0000';
+  };
+
+  // A label's color; with colored finds off, everything is plain red.
+  hl.findColor = function (text) {
+    return finds().on ? hl.kindColor(hl.findKind(text)) : '#ff0000';
+  };
+
+  // Hidden at wide zoom only (the page's own labels still show when zoomed in). Hiding the vein hides both states.
+  hl.findHidden = function (text) {
+    var hidden = finds().hidden || [], kind = hl.findKind(text);
+    return hidden.indexOf(kind) >= 0 || (kind === 'veinmined' && hidden.indexOf('vein') >= 0);
+  };
+
   root.hl = hl;
   if (typeof module !== 'undefined') module.exports = hl;
 })(typeof window !== 'undefined' ? window : globalThis);
