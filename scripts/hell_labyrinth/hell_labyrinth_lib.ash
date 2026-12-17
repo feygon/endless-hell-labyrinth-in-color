@@ -2,7 +2,8 @@
 // Every preference is "hellLabyrinth.<name>"; a switch is on unless it is "false", and a part (feature.part) is on
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
-int HL_VERSION = 1;
+// Major.minor; every page script carries the same value as BUILT_FOR.
+string HL_VERSION = "1.1";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
@@ -106,7 +107,7 @@ string hl_settings_json(boolean show_now) {
 	foreach i, set in hl_valid_sets(get_property(hl_pref("initials.extra"))) {
 		extra += (extra == "" ? "" : ", ") + "\"" + set + "\"";
 	}
-	return "{\"version\": " + HL_VERSION
+	return "{\"version\": \"" + HL_VERSION + "\""
 		+ ", \"outline\": {" + hl_json_bool("on", hl_is_on("outline")) + ", " + hl_json_bool("ticks", hl_is_on("outline.ticks"))
 		+ ", " + hl_json_bool("glow", hl_is_on("outline.glow")) + "}"
 		+ ", \"colors\": {" + hl_json_bool("on", hl_is_on("colors")) + "}"

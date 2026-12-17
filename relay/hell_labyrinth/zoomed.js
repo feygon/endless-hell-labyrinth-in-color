@@ -2,7 +2,7 @@
 // drawn on a canvas over the map: text, then dots below zoom 40, then specks below zoom 8. Standing towers and
 // unusual finds are big red dots at any of these zooms (the whole map is searched every 30 seconds).
 // A room (gx, gy) has the id (gy + 667) * 1332 + gx + gy, and c26roombox(id) is its on-screen box.
-var BUILT_FOR = 1;
+var BUILT_FOR = '1.1';
 
 hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;

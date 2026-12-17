@@ -85,6 +85,7 @@ void test_switches() {
 	set_property(feature, saved_feature);
 	set_property(part, saved_part);
 	check("switch list", count(HL_SWITCHES) == 13);
+	check("version 1.1 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.1\""));
 	check("command list shared", contains_text(hl_cli_help_html(), "hell_labyrinth colors reset") && contains_text(hl_cli_help_html(), "&lt;find&gt;") && !contains_text(hl_cli_help_html(), "last four"));
 	check("colored title", contains_text(hl_colored_title(), ">C</span>") && contains_text(hl_colored_title(), "#b040e0\">R</span>"));
 }
