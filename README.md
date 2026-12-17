@@ -1,11 +1,77 @@
 # Endless Hell Labyrinth - IN COLOR
 
-**Coming soon.** A KoLmafia relay script for the Crimbo 2026 Endless Hell Labyrinth map: an outline of the explored area with its exits, element colors, finds that stay visible when zoomed out, and a list of rooms by your initials.
+A KoLmafia relay script for the Crimbo 2026 Endless Hell Labyrinth map. It makes the map easier to read at every zoom level, records what you find as you zoom out and back in, and finds rooms by your initials. It changes only what you see on `crimbo26.php` and takes no game actions.
 
-It isn't installable yet. When it is, it will be in KoLmafia's **Scripts → Script Manager**, or in the gCLI:
+## Install
+
+In KoLmafia: **Scripts → Script Manager**, find **Endless Hell Labyrinth - IN COLOR**, click **Install**. Or in the gCLI:
 
 ```
 git checkout https://github.com/feygon/endless-hell-labyrinth-in-color release
 ```
 
-Forum thread: https://kolmafia.us/threads/crimbo-endless-hell-labyrinth-in-color.33168/
+Then open the labyrinth in the relay browser. Requires KoLmafia r29521 or later.
+
+**Before installing:** KoLmafia runs one override per page. If you already have a `relay/crimbo26.ash` from another script, back it up: this replaces it, and uninstalling deletes it, so put your backup back afterwards.
+
+## What it adds
+
+| Feature | What you see |
+|---|---|
+| Outline | Below zoom 40, a scarlet line around the explored area, with a gap and green door ticks wherever a "Dig through" leads out, and a soft glow so doors show when zoomed far out |
+| Element colors | In accessible mode, links under "Hellish Area to Fight" in red (Hot), blue (Cold), dark gray (Spooky), green (Stench) and purple (Sleaze); hover for the element's name |
+| Colored finds | Each kind of find in its own color; a Giant Vein of Gems is red until you mine it for the day, then burnt orange |
+| Finds when zoomed out | Finds and "Dig through" stay visible below the zoom where the map stops drawing labels: text, then dots, then specks; towers and unusual finds are big red dots |
+| Initials report | An "Initials" link lists the rooms whose three words have your initials in any order, with each room's element, position and distance; plus the farthest tub of each type, the farthest Meat Mound, and unusual finds. It opens by itself once a day |
+| Shareable links | "Copy link" gives a kingdomofloathing.com address that works for other players |
+
+**Your letters** are the first three *different* letters of your character name: Unnoterg is U.N.O., not U.N.N. A room's three words never share a first letter, so a set with a repeated letter could never match. Extra sets for alts follow the same rule.
+
+**Dot colors:** blue Gem Vein, Meat Mound, Damned Elf (darker blue: Dig through); green Whiteboard, Cardboard Box; burnt orange Sober Demon, Accursed Oven, mined Giant Vein of Gems; red unmined Giant Vein of Gems and anything unusual.
+
+## Settings
+
+Every feature and its parts can be switched off. Pick **HellLabyrinth** from the relay browser's script menu, or use the gCLI. Settings are per character.
+
+```
+hell_labyrinth help                      this list
+hell_labyrinth status                    every feature and part, your letters, today's vein, hooks
+hell_labyrinth on  <feature>             switch a feature (or one part) on
+hell_labyrinth off <feature>             switch it off
+hell_labyrinth reset                     everything back to on, extra letters cleared
+hell_labyrinth letters <SET> [<SET>...]  extra initials (three different letters each), e.g. ABC XYZ
+hell_labyrinth letters clear             remove the extra initials
+hell_labyrinth vein used | unused        set today's Giant Vein of Gems state by hand
+hell_labyrinth hello                     tell the author you're using it: one short kmail, once
+
+Features and parts:
+  outline   outline.ticks   outline.glow
+  colors    finds    links
+  zoomed    zoomed.reddots   zoomed.digthrough
+  initials  initials.farthest   initials.unusual   initials.autoopen
+```
+
+`hello` is optional and never automatic: it sends one fixed kmail to Altoona Brownsdottr, which shows your character name and nothing else.
+
+## Hooks for your own scripts
+
+Since there can be only one `crimbo26.ash`, two settings let you add your own code. Set them with `set` in the gCLI. **Hook scripts run with your full KoLmafia access: name only scripts you trust.**
+
+- `hellLabyrinth.afterScript`: an ASH script, run with no arguments as the override's last step on every labyrinth request. Its `main` must take no parameters. It can read `hellLabyrinth.lastAction` (`map`, `poi`, `adventure`, `leave` or `other`) and `hellLabyrinth.lastRoom` (`x,y`, the last room fought in). On map loads it runs before the page is sent; on actions, before KoLmafia sends the request to KoL, so it can't see a fight's result. It must not write output, visit pages or take game actions. If it fails or aborts, KoLmafia's red "aborted" status may show.
+- `hellLabyrinth.extraJs`: space-separated `.js` files in `relay/`, added at the end of the map page. Once the features have started, the page fires `hellLabyrinth:ready` on `window`, with the settings as `event.detail`.
+
+Names are letters, digits, `_` and `-` only, and can't start with `crimbo26`, `relay_` or `hell_labyrinth`.
+
+## Problems
+
+Run `call hell_labyrinth_test` in the gCLI and include its last line with your report in the forum thread: https://kolmafia.us/threads/crimbo-endless-hell-labyrinth-in-color.33168/
+
+## License
+
+BSD 3-Clause, the same as KoLmafia. See `LICENSE`.
+
+## AI assistance
+
+This change was written with AI assistance (Claude Opus 5.5) under the direction of the human author, a professional software developer of legacy WPF and .NET desktop applications dating back as far as 2003. This isn't vibe coding: the change was specified first, scored against a written requirements rubric (linked below), and reviewed by the author before submission.
+
+Rubric: https://github.com/feygon/KoLMafiaDiscussion/blob/<PINNED-COMMIT>/docs/rubric.md
