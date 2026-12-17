@@ -10,7 +10,16 @@ In the KoLmafia gCLI:
 git checkout https://github.com/feygon/endless-hell-labyrinth-in-color release
 ```
 
-It isn't in Script Manager's list of new scripts, but once installed it shows up there for update and delete. Then open the labyrinth in the relay browser. Requires KoLmafia r29521 or later.
+Then open the labyrinth in the relay browser. Requires KoLmafia r29521 or later.
+
+To update or remove it:
+
+```
+git update
+git delete feygon-endless-hell-labyrinth-in-color-release
+```
+
+or `hell_labyrinth uninstall [<reason>]`, if you want to tell me what's up.
 
 **Before installing:** KoLmafia runs one override per page. If you already have a `relay/crimbo26.ash` from another script, back it up: this replaces it, and uninstalling deletes it, so put your backup back afterwards.
 
