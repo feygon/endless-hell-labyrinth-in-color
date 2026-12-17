@@ -1,6 +1,6 @@
 // Endless Hell Labyrinth - IN COLOR: "Copy link" copies the relay's local address; copied labyrinth links are
 // rewritten to kingdomofloathing.com so other players can open them.
-var BUILT_FOR = '1.1';
+var BUILT_FOR = '1.2';
 
 function rewriteLink(text, localOrigin) {
   if (typeof text !== 'string') return text;
