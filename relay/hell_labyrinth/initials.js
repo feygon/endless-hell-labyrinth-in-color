@@ -8,7 +8,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.3';
+var BUILT_FOR = '1.3.2';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -426,6 +426,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     link.href = '#';
     link.textContent = 'Initials';
     link.style.marginRight = '1em';
+    link.style.color = getComputedStyle(toggle).color;   // same as Accessible Mode, whatever the theme
     link.onclick = function () { onLinkClick(); return false; };
     toggle.parentNode.insertBefore(link, toggle);
   }
