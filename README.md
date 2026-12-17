@@ -31,7 +31,7 @@ Then open the labyrinth in the relay browser. Requires KoLmafia r29521 or later.
 
 ## Settings
 
-Every feature and its parts can be switched off. Pick **HellLabyrinth** from the relay browser's script menu, or use the gCLI. Settings are per character.
+Every feature and its parts can be switched off, and each kind of find can be hidden when zoomed out (it still shows in the map's own labels up close) or given your own color. Pick **HellLabyrinth** from the relay browser's script menu, or use the gCLI. Settings are per character.
 
 ```
 hell_labyrinth help                      this list
@@ -43,6 +43,10 @@ hell_labyrinth letters <SET> [<SET>...]  extra initials (three different letters
 hell_labyrinth letters clear             remove the extra initials
 hell_labyrinth vein used | unused        set today's Giant Vein of Gems state by hand
 hell_labyrinth hello                     tell the author you're using it: one short kmail, once
+hell_labyrinth hide <find>               don't show a kind of find when zoomed out, e.g. hide meat mound
+hell_labyrinth show <find>               show it again
+hell_labyrinth color <find> <#rrggbb>    its color, e.g. color gem vein #8888ff
+hell_labyrinth colors reset              every find back to its default color
 
 Features and parts:
   outline   outline.ticks   outline.glow

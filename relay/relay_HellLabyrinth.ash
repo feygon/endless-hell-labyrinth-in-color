@@ -9,7 +9,7 @@ string[string] HL_LABELS = {
 	"zoomed": "Finds when zoomed out", "zoomed.reddots": "Big red dots (towers, unusual finds)",
 	"zoomed.digthrough": "\"Dig through\" markers",
 	"initials": "Initials report", "initials.farthest": "Farthest tubs and Meat Mound",
-	"initials.unusual": "Unusual finds", "initials.autoopen": "Open by itself once a day",
+	"initials.unusual": "Unusual finds", "initials.autoopen": "Open the report on the first map load each day",
 	"links": "Shareable \"Copy link\""
 };
 
@@ -27,13 +27,18 @@ string hl_checkbox(string name) {
 		+ " <label for=\"" + id + "\">" + hl_html(HL_LABELS[name]) + "</label></div>";
 }
 
+string hl_kinds_table();
+
 string hl_settings_form(string message) {
 	string letters = hl_letters_from_name(my_name());
 	string out = "<form method=\"post\" action=\"relay_HellLabyrinth.ash\">"
 		+ "<input type=\"hidden\" name=\"pwd\" value=\"" + my_hash() + "\">"
-		+ "<h1>Endless Hell Labyrinth - IN COLOR <button type=\"submit\" name=\"save\" value=\"1\">Save</button></h1>";
-	if (message != "") out += "<p class=\"msg\">" + hl_html(message) + "</p>";
-	foreach i, name in HL_SWITCHES out += hl_checkbox(name);
+		+ "<h1>" + hl_colored_title() + " <button type=\"submit\" name=\"save\" value=\"1\">Save</button></h1>";
+	out += "<p class=\"msg\" id=\"hl_note\" aria-live=\"polite\">" + hl_html(message) + "</p>";
+	foreach i, name in HL_SWITCHES {
+		out += hl_checkbox(name);
+		if (name == "finds") out += hl_kinds_table();
+	}
 	out += "<div class=\"part\"><label for=\"hl_extra\">More letters (three different letters each, e.g. ABC XYZ):</label> "
 		+ "<input type=\"text\" id=\"hl_extra\" name=\"initials.extra\" size=\"30\" value=\""
 		+ hl_html(get_property(hl_pref("initials.extra"))) + "\"></div>"
@@ -43,6 +48,26 @@ string hl_settings_form(string message) {
 	return out;
 }
 
+// One row per kind of find: show it at wide zoom (where it can be hidden) and its color.
+string hl_kinds_table() {
+	string[string] colors = hl_kind_colors();
+	string[int] hidden = hl_hidden_kinds();
+	string out = "<input type=\"hidden\" name=\"kinds\" value=\"1\"><table class=\"kinds\">"
+		+ "<tr><th>Find</th><th>Show when zoomed out</th><th>Color</th></tr>";
+	foreach i, key in HL_KINDS {
+		boolean shown = true;
+		foreach j, h in hidden if (h == key) shown = false;
+		string show = hl_kind_hideable(key)
+			? "<input type=\"checkbox\" id=\"show_" + key + "\" name=\"show." + key + "\" data-feature=\"finds\" aria-label=\"Show "
+				+ hl_html(HL_KIND[key].label) + " when zoomed out\"" + (shown ? " checked" : "") + ">"
+			: "<span class=\"dim\">" + (key == "veinmined" ? "with the row above" : "own switch") + "</span>";
+		out += "<tr><td><label for=\"color_" + key + "\">" + hl_html(HL_KIND[key].label) + "</label></td><td>" + show + "</td>"
+			+ "<td><input type=\"color\" id=\"color_" + key + "\" name=\"color." + key + "\" data-feature=\"finds\" value=\"" + colors[key] + "\"></td></tr>";
+	}
+	return out + "</table><p class=\"dim\">Hidden kinds still show in the map's own labels when zoomed in. "
+		+ "To restore the default colors: <code>hell_labyrinth colors reset</code>.</p>";
+}
+
 string hl_legend() {
 	return "<h2>What the colors mean</h2><ul>"
 		+ "<li><span style=\"color:#4d6bff\">Blue</span>: Gem Vein, Meat Mound, Damned Elf; darker blue: Dig through</li>"
@@ -50,7 +75,9 @@ string hl_legend() {
 		+ "<li><span style=\"color:#e07020\">Burnt orange</span>: Sober Demon, Accursed Oven, Giant Vein of Gems once mined today</li>"
 		+ "<li><span style=\"color:#ff4040\">Red</span>: Giant Vein of Gems not yet mined today, and anything unusual; big red dots: towers and unusual finds</li>"
 		+ "<li>Accessible mode: red Hot, blue Cold, gray Spooky, green Stench, purple Sleaze</li></ul>"
-		+ "<p>Settings are per character. In the gCLI, <code>hell_labyrinth help</code> lists commands.</p>";
+		+ "<p>Settings are per character.</p>"
+		+ "<h2>gCLI commands</h2><p>Type these in KoLmafia's gCLI; they change the same settings as this page.</p>"
+		+ hl_cli_help_html();
 }
 
 // Greys out a feature's parts as soon as its box is unticked.
@@ -58,7 +85,15 @@ string hl_page_script() {
 	return "<script>document.querySelectorAll('.feature input').forEach(function (f) {"
 		+ " function sync() { document.querySelectorAll('[data-feature=\"' + f.name + '\"]').forEach(function (p) {"
 		+ " p.disabled = !f.checked; p.parentNode.style.opacity = f.checked ? 1 : 0.45; }); }"
-		+ " f.addEventListener('change', sync); sync(); });</script>";
+		+ " f.addEventListener('change', sync); sync(); });"
+		// Saves every change at once (the Save button stays for typed letters and as a fallback).
+		+ " var form = document.querySelector('form'), note = document.getElementById('hl_note'), timer = null;"
+		+ " function save() { var data = new FormData(form); data.append('save', '1');"
+		+ " fetch('relay_HellLabyrinth.ash', { method: 'POST', body: new URLSearchParams(data) })"
+		+ ".then(function (r) { note.textContent = r.ok ? 'Saved. Reload the labyrinth map to see it.' : 'Not saved; press Save.'; })"
+		+ ".catch(function () { note.textContent = 'Not saved; press Save.'; }); }"
+		+ " form.addEventListener('change', function (e) { if (e.target.type === 'text') return;"
+		+ " clearTimeout(timer); note.textContent = 'Saving...'; timer = setTimeout(save, 300); });</script>";
 }
 
 void main() {
@@ -75,9 +110,10 @@ void main() {
 	}
 	write("<!DOCTYPE html><html><head><title>Endless Hell Labyrinth - IN COLOR</title><style>"
 		+ "body { background: #1a1a1a; color: #dcdcdc; font: 14px sans-serif; margin: 20px; }"
-		+ ".part { margin-left: 2em; } .feature { margin-top: 8px; } .msg { color: #ffd27f; }"
+		+ ".part { margin-left: 2em; } .feature { margin-top: 8px; } .msg { color: #ffd27f; } .dim { color: #999; }"
+		+ ".kinds { margin-left: 2em; border-collapse: collapse; } .kinds td, .kinds th { padding: 2px 10px; text-align: left; }"
 		+ "input[type=text] { background: #333; color: #eee; border: 1px solid #666; }"
 		+ "button { background: #555; color: #eee; border: 1px solid #888; padding: 2px 10px; }"
-		+ "code { color: #ffd27f; }</style></head><body>"
+		+ "code { color: #ffd27f; } pre { background: #262626; border: 1px solid #555; padding: 8px; overflow-x: auto; }</style></head><body>"
 		+ hl_settings_form(message) + hl_legend() + hl_page_script() + "</body></html>");
 }

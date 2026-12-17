@@ -2,12 +2,12 @@
 // drawn on a canvas over the map: text, then dots below zoom 40, then specks below zoom 8. Standing towers and
 // unusual finds are big red dots at any of these zooms (the whole map is searched every 30 seconds).
 // A room (gx, gy) has the id (gy + 667) * 1332 + gx + gy, and c26roombox(id) is its on-screen box.
-var BUILT_FOR = 1;
+var BUILT_FOR = '1.1';
 
 hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
   var LABEL_ZOOM = 120, DOT_ZOOM = 40, SPECK_ZOOM = 8, ROW = 1332, OFFSET = 667, MAX = 664;
-  var TOWER = / Tower$/, TOWER_COLOR = '#e00000', TOWER_EVERY = 30000;
+  var TOWER = / Tower$/, TOWER_EVERY = 30000;
   var NORMAL = {};
   ['A Gem Vein', 'A Meat Mound', 'A Whiteboard', 'A Cardboard Box', 'A Sober Demon', 'A Damned Elf',
     'A Giant Vein of Gems', 'An Accursed Oven', 'A Pile of Spooky Gems', 'A Pile of Sleaze Gems',
@@ -18,7 +18,7 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
   var overlay = null, labels = [], scannedView = '', scannedAt = 0, towers = [], towersAt = -TOWER_EVERY;
 
   function roomId(gx, gy) { return (gy + OFFSET) * ROW + gx + gy; }
-  function color(text) { return hl.findColor ? hl.findColor(text) : '#ff0000'; }
+  function color(text) { return hl.findColor(text); }
 
   // Standing towers and unspent unusual finds, as [gx, gy]; loaded is false until the map has open rooms.
   function findTowers() {
@@ -42,7 +42,7 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
       var id = roomId(gx, gy);
       if (c26roominfo(id)) {
         var t = c26title(id);
-        if (t && !TOWER.test(t) && !c26spent(gx, gy)) out.push([t, gx, gy]);
+        if (t && !TOWER.test(t) && !c26spent(gx, gy) && !hl.findHidden(t)) out.push([t, gx, gy]);
       } else if (parts.digthrough && (c26roominfo(roomId(gx - 1, gy)) || c26roominfo(roomId(gx + 1, gy))
           || c26roominfo(roomId(gx, gy - 1)) || c26roominfo(roomId(gx, gy + 1)))
           && c26frontierdoors(gx, gy)[0] > 0) {
@@ -82,7 +82,7 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
 
   function drawTowers(g, b, s, now) {
     if (now - towersAt > (towers.loaded ? TOWER_EVERY : 1000)) { towers = findTowers(); towersAt = now; }
-    g.fillStyle = TOWER_COLOR; g.lineWidth = 2;
+    g.fillStyle = hl.kindColor('towers'); g.lineWidth = 2;
     for (var j = 0; j < towers.length; j++) {
       g.beginPath();
       g.arc(b[0] + (towers[j][0] + 0.5) * s, b[1] + (towers[j][1] + 0.5) * s, 9, 0, 2 * Math.PI);
