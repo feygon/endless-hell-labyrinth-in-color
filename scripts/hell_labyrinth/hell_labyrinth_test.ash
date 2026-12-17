@@ -85,10 +85,10 @@ void test_switches() {
 	set_property(feature, saved_feature);
 	set_property(part, saved_part);
 	check("switch list", count(HL_SWITCHES) == 13);
-	check("version 1.3 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.3\""));
-	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.3: too slow on my laptop");
+	check("version 1.3.2 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.3.2\""));
+	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.3.2: too slow on my laptop");
 	check("uninstall text without a reason", hl_uninstall_text("   ") == "");
-	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.3: bad git delete x  y");
+	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.3.2: bad git delete x  y");
 	string long_reason = "";
 	for i from 1 to 500 long_reason += "x";
 	check("uninstall reason capped", length(hl_uninstall_text(long_reason)) <= 260);
