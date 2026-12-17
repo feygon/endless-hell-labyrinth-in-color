@@ -237,3 +237,29 @@ void hl_apply_kinds_form(string[string] fields) {
 		if (hl_color_ok(color)) hl_set_kind_color(key, to_lower_case(color) == HL_KIND[key].color ? "" : color);
 	}
 }
+
+// The gCLI command list, as HTML: shown by "hell_labyrinth help" and at the bottom of the settings page.
+string hl_cli_help_html() {
+	return "<pre>"
+		+ "hell_labyrinth help                      this list\n"
+		+ "hell_labyrinth status                    every feature and part, your letters, today's vein, hooks\n"
+		+ "hell_labyrinth on  &lt;feature&gt;             switch a feature (or one part) on\n"
+		+ "hell_labyrinth off &lt;feature&gt;             switch it off\n"
+		+ "hell_labyrinth reset                     everything back to on, extra letters cleared\n"
+		+ "hell_labyrinth letters &lt;SET&gt; [&lt;SET&gt;...]  extra initials (three different letters each), e.g. ABC XYZ\n"
+		+ "hell_labyrinth letters clear             remove the extra initials\n"
+		+ "hell_labyrinth vein used | unused        set today's Giant Vein of Gems state by hand\n"
+		+ "hell_labyrinth hide &lt;find&gt;               don't show a kind of find when zoomed out, e.g. hide meat mound\n"
+		+ "hell_labyrinth show &lt;find&gt;               show it again\n"
+		+ "hell_labyrinth color &lt;find&gt; &lt;#rrggbb&gt;    its color, e.g. color gem vein #8888ff\n"
+		+ "hell_labyrinth colors reset              every find back to its default color\n"
+		+ "hell_labyrinth hello                     tell the author you're using it: one short kmail, once\n\n"
+		+ "Features and parts:\n"
+		+ "  outline   outline.ticks   outline.glow\n"
+		+ "  colors    finds    links\n"
+		+ "  zoomed    zoomed.reddots   zoomed.digthrough\n"
+		+ "  initials  initials.farthest   initials.unusual   initials.autoopen\n\n"
+		+ "Finds: gem vein, meat mound, damned elf, whiteboard, cardboard box, sober demon, accursed oven,\n"
+		+ "  giant vein, giant vein mined, dig through, unusual, towers\n"
+		+ "  (giant vein mined hides with giant vein; dig through and towers have their own switches above)</pre>";
+}

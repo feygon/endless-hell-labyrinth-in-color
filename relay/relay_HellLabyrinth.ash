@@ -75,7 +75,9 @@ string hl_legend() {
 		+ "<li><span style=\"color:#e07020\">Burnt orange</span>: Sober Demon, Accursed Oven, Giant Vein of Gems once mined today</li>"
 		+ "<li><span style=\"color:#ff4040\">Red</span>: Giant Vein of Gems not yet mined today, and anything unusual; big red dots: towers and unusual finds</li>"
 		+ "<li>Accessible mode: red Hot, blue Cold, gray Spooky, green Stench, purple Sleaze</li></ul>"
-		+ "<p>Settings are per character. In the gCLI, <code>hell_labyrinth help</code> lists commands.</p>";
+		+ "<p>Settings are per character.</p>"
+		+ "<h2>gCLI commands</h2><p>Type these in KoLmafia's gCLI; they change the same settings as this page.</p>"
+		+ hl_cli_help_html();
 }
 
 // Greys out a feature's parts as soon as its box is unticked.
@@ -112,6 +114,6 @@ void main() {
 		+ ".kinds { margin-left: 2em; border-collapse: collapse; } .kinds td, .kinds th { padding: 2px 10px; text-align: left; }"
 		+ "input[type=text] { background: #333; color: #eee; border: 1px solid #666; }"
 		+ "button { background: #555; color: #eee; border: 1px solid #888; padding: 2px 10px; }"
-		+ "code { color: #ffd27f; }</style></head><body>"
+		+ "code { color: #ffd27f; } pre { background: #262626; border: 1px solid #555; padding: 8px; overflow-x: auto; }</style></head><body>"
 		+ hl_settings_form(message) + hl_legend() + hl_page_script() + "</body></html>");
 }
