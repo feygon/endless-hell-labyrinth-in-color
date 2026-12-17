@@ -73,6 +73,22 @@ void hl_color(string rest) {
 	print(HL_KIND[key].label + " is now " + to_lower_case(color) + ". Reload the labyrinth map to see it.");
 }
 
+string HL_PROJECT = "feygon-endless-hell-labyrinth-in-color-release";
+
+// Removes the package. With a reason, first sends it to the author in one kmail (shows the sender's name).
+void hl_uninstall(string reason) {
+	string text = hl_uninstall_text(reason);
+	if (text != "") {
+		if (cli_execute("kmail to " + HL_HELLO_TO + " || " + text)) print("Thanks: your reason was sent.");
+		else print("The kmail didn't go through; uninstalling anyway.", "red");
+	}
+	if (cli_execute("git delete " + HL_PROJECT)) {
+		print("Endless Hell Labyrinth - IN COLOR is uninstalled. If you had your own relay/crimbo26.ash before, put your backup back.");
+	} else {
+		print("Couldn't uninstall: KoLmafia didn't find " + HL_PROJECT + ". Try: git list", "red");
+	}
+}
+
 void main(string args) {
 	string[int] words = split_string(args.to_lower_case(), " ");
 	string command = words[0];
@@ -91,6 +107,7 @@ void main(string args) {
 		set_property("_hellLabyrinth.giantVeinUsed", option == "used" ? "true" : "false");
 		print("Today's Giant Vein of Gems: " + (option == "used" ? "mined" : "not mined") + ".");
 	} else if (command == "hello") hl_hello();
+	else if (command == "uninstall") hl_uninstall(rest);
 	else if (command == "hide" || command == "show") hl_hide_show(rest, command == "hide");
 	else if (command == "color") hl_color(rest);
 	else if (command == "colors" && option == "reset") { set_property(hl_pref("finds.colors"), ""); print("Every find is back to its default color."); }

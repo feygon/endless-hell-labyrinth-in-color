@@ -3,7 +3,7 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.1";
+string HL_VERSION = "1.2";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
@@ -254,7 +254,8 @@ string hl_cli_help_html() {
 		+ "hell_labyrinth show &lt;find&gt;               show it again\n"
 		+ "hell_labyrinth color &lt;find&gt; &lt;#rrggbb&gt;    its color, e.g. color gem vein #8888ff\n"
 		+ "hell_labyrinth colors reset              every find back to its default color\n"
-		+ "hell_labyrinth hello                     tell the author you're using it: one short kmail, once\n\n"
+		+ "hell_labyrinth hello                     tell the author you're using it: one short kmail, once\n"
+		+ "hell_labyrinth uninstall [&lt;reason&gt;]      remove the package; with a reason, first kmails it to the author\n\n"
 		+ "Features and parts:\n"
 		+ "  outline   outline.ticks   outline.glow\n"
 		+ "  colors    finds    links\n"
@@ -263,4 +264,14 @@ string hl_cli_help_html() {
 		+ "Finds: gem vein, meat mound, damned elf, whiteboard, cardboard box, sober demon, accursed oven,\n"
 		+ "  giant vein, giant vein mined, dig through, unusual, towers\n"
 		+ "  (giant vein mined hides with giant vein; dig through and towers have their own switches above)</pre>";
+}
+
+// The kmail "hell_labyrinth uninstall <reason>" sends, or "" without a reason. The reason loses ";" and "|"
+// (the gCLI would read them as a new command or the kmail separator) and line breaks, and is capped at 200.
+string hl_uninstall_text(string reason) {
+	string clean = reason.replace_string(";", "").replace_string("|", "").replace_string("\n", " ").replace_string("\r", " ").to_string();
+	clean = create_matcher("^\\s+|\\s+$", clean).replace_all("");
+	if (clean == "") return "";
+	if (length(clean) > 200) clean = substring(clean, 0, 200);
+	return "Uninstalled Endless Hell Labyrinth - IN COLOR " + HL_VERSION + ": " + clean;
 }

@@ -43,6 +43,7 @@ hell_labyrinth letters <SET> [<SET>...]  extra initials (three different letters
 hell_labyrinth letters clear             remove the extra initials
 hell_labyrinth vein used | unused        set today's Giant Vein of Gems state by hand
 hell_labyrinth hello                     tell the author you're using it: one short kmail, once
+hell_labyrinth uninstall [<reason>]      remove the package; with a reason, first kmails it to the author
 hell_labyrinth hide <find>               don't show a kind of find when zoomed out, e.g. hide meat mound
 hell_labyrinth show <find>               show it again
 hell_labyrinth color <find> <#rrggbb>    its color, e.g. color gem vein #8888ff
@@ -55,7 +56,7 @@ Features and parts:
   initials  initials.farthest   initials.unusual   initials.autoopen
 ```
 
-`hello` is optional and never automatic: it sends one fixed kmail to Altoona Brownsdottr, which shows your character name and nothing else.
+`hello` and `uninstall <reason>` are optional and never automatic: each sends one kmail to Altoona Brownsdottr, which shows your character name and nothing else (for `uninstall`, your reason). If you uninstall, please use `hell_labyrinth uninstall <reason>` so I can fix what went wrong.
 
 ## Hooks for your own scripts
 
