@@ -14,6 +14,8 @@ Then open the labyrinth in the relay browser. Requires KoLmafia r29521 or later.
 
 **Before installing:** KoLmafia runs one override per page. If you already have a `relay/crimbo26.ash` from another script, back it up: this replaces it, and uninstalling deletes it, so put your backup back afterwards.
 
+**Using libraryaddict's Crimbo26 script too?** To make both scripts work together, run theirs as `crimbo26.js` (with the `.js`). Typed as plain `crimbo26`, KoLmafia finds both their script and this package's `relay/crimbo26.ash` and runs neither. libraryaddict has agreed to rename their script, after which plain names work again.
+
 ## What it adds
 
 | Feature | What you see |
