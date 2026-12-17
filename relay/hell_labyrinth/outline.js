@@ -10,7 +10,7 @@
 //            over the whole frontier), so the rooms are checked a few hundred per frame.
 // The outline is rebuilt every 30 seconds (every second while the map data is still arriving, until the count
 // of open rooms holds still); the last one stays on screen meanwhile. It is drawn on its own canvas under the dots, which ignores clicks.
-var BUILT_FOR = '1.2';
+var BUILT_FOR = '1.3';
 
 hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
@@ -143,20 +143,21 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
     var g = canvas.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
+    var k = hl.pixelScale(map);   // canvas pixels per screen pixel; room boxes are in screen pixels
     var b = c26roombox(roomId(0, 0)), s = b[2];
     if (s >= DOT_ZOOM || !walls) return;
 
     // Walls: the path is in room units, so scale it onto the screen.
-    g.setTransform(s, 0, 0, s, b[0], b[1]);
+    g.setTransform(s * k, 0, 0, s * k, b[0] * k, b[1] * k);
     g.lineWidth = WALL_PX / s;
     g.lineCap = 'square';
     g.strokeStyle = WALL;
     g.stroke(walls);
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.setTransform(k, 0, 0, k, 0, 0);
 
     // Doors: a green glow along each gap, wider than the "Dig through" dots drawn over it, so it shows when
     // zoomed far out; and a tick across the wall line at each end of the gap, in screen pixels.
-    var w = canvas.width, h = canvas.height, pad = GLOW_PX + GLOW_BLUR;
+    var w = canvas.width / k, h = canvas.height / k, pad = GLOW_PX + GLOW_BLUR;
     var glow = new Path2D(), ticks = new Path2D();
     for (var k = 0; k < gaps.length; k++) {
       var x1 = b[0] + gaps[k][0] * s, y1 = b[1] + gaps[k][1] * s, x2 = b[0] + gaps[k][2] * s, y2 = b[1] + gaps[k][3] * s;
@@ -176,7 +177,7 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
     g.lineWidth = GLOW_PX;
     g.lineCap = 'round';
     g.shadowColor = GLOW_SHADOW;
-    g.shadowBlur = GLOW_BLUR;
+    g.shadowBlur = GLOW_BLUR * k;   // shadow blur ignores the transform
     if (parts.glow) g.stroke(glow);
     g.restore();
     g.strokeStyle = DOOR;

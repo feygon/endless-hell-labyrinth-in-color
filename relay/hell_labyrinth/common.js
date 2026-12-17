@@ -46,6 +46,12 @@
     root.requestAnimationFrame(loop);
   };
 
+  // Canvas pixels per screen pixel for the map, measured from the canvas itself every time it's needed: display
+  // scaling, browser zoom and other scripts that change the layout all change it, so it is never assumed.
+  hl.pixelScale = function (map) {
+    return map && map.clientWidth > 0 ? map.width / map.clientWidth : 1;
+  };
+
   hl.patchOnce = function (key, fn) {
     var done = root.__hellLabyrinthPatched = root.__hellLabyrinthPatched || {};
     if (done[key]) return;

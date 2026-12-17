@@ -2,7 +2,7 @@
 // drawn on a canvas over the map: text, then dots below zoom 40, then specks below zoom 8. Standing towers and
 // unusual finds are big red dots at any of these zooms (the whole map is searched every 30 seconds).
 // A room (gx, gy) has the id (gy + 667) * 1332 + gx + gy, and c26roombox(id) is its on-screen box.
-var BUILT_FOR = '1.2';
+var BUILT_FOR = '1.3';
 
 hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
@@ -63,7 +63,10 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
     overlay.style.left = r.left + 'px'; overlay.style.top = r.top + 'px';
     overlay.style.width = r.width + 'px'; overlay.style.height = r.height + 'px';
     var g = overlay.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, overlay.width, overlay.height);
+    var k = hl.pixelScale(map);   // canvas pixels per screen pixel; room boxes are in screen pixels
+    g.setTransform(k, 0, 0, k, 0, 0);
     return g;
   }
 
@@ -98,7 +101,8 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
     if (s >= LABEL_ZOOM) return;
     var view = b.map(Math.round).join(',') + ',' + overlay.width + ',' + overlay.height;
     if ((view !== scannedView && now - scannedAt > 150) || now - scannedAt > 2000) {
-      labels = scan(b, overlay.width, overlay.height); scannedView = view; scannedAt = now;
+      var k = hl.pixelScale(map);
+      labels = scan(b, overlay.width / k, overlay.height / k); scannedView = view; scannedAt = now;
     }
     drawLabels(g, b, s);
     if (parts.reddots) drawTowers(g, b, s, now);
