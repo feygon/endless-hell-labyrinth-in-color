@@ -138,6 +138,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   function loadRooms(then) {
     var frame = document.createElement('iframe');
     frame.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; border: 0;';
+    frame.setAttribute('data-hell-labyrinth-harvest', '1');
     frame.src = '/crimbo26.php' + HARVEST;
     document.body.appendChild(frame);
     var stage = 0, tries = 0, list = null;

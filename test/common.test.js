@@ -83,11 +83,20 @@ module.exports = {
     t.restore();
     assert.strictEqual(calls, 1);
   },
-  'isHiddenCopy is true inside a frame': () => {
+  'isHiddenCopy is true in the report frame it marked': () => {
     const t = load({ version: 1 });
     window.top = {};
+    window.frameElement = { getAttribute: name => name === 'data-hell-labyrinth-harvest' ? '1' : null };
     const hidden = t.hl.isHiddenCopy();
     t.restore();
     assert.strictEqual(hidden, true);
+  },
+  'isHiddenCopy is false in the game window frame': () => {
+    const t = load({ version: 1 });
+    window.top = {};
+    window.frameElement = { getAttribute: () => null };
+    const hidden = t.hl.isHiddenCopy();
+    t.restore();
+    assert.strictEqual(hidden, false);
   }
 };

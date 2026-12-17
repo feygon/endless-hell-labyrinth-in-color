@@ -7,7 +7,12 @@
 
   hl.settings = function () { return root.hellLabyrinthSettings || null; };
 
-  hl.isHiddenCopy = function () { return root.top !== root; };
+  // The Initials report's hidden copy of the map: its frame carries data-hell-labyrinth-harvest. (The map itself
+  // usually sits in the game window's main frame, so being in a frame alone means nothing.)
+  hl.isHiddenCopy = function () {
+    try { var f = root.frameElement; return !!(f && f.getAttribute && f.getAttribute('data-hell-labyrinth-harvest')); }
+    catch (e) { return false; }
+  };
 
   // Runs fn if the settings exist, were written for builtFor, and every needed page function exists.
   hl.start = function (file, builtFor, needs, fn) {
