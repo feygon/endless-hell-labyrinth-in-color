@@ -82,6 +82,7 @@
   };
 
   // The hull's walls and door gaps, in grid units ([x1, y1, x2, y2]; room i covers [x, x + 1] x [y, y + 1]).
+  // Each wall also carries the side its closed room is on: 0 north, 1 south, 2 west, 3 east.
   // A side of an open room is hull if the closed room there is outside, or is in a pocket with at least one door
   // (a "Dig through"); a pocket with no door is a plain void and gets nothing. doors[i] is the mask of open
   // rooms with a door into closed room i: 1 north, 2 east, 4 south, 8 west. box: [x0, y0, x1, y1] of open rooms.
@@ -110,7 +111,7 @@
           var wall = edge && !door;
           if (wall && start === null) start = b;
           if (!wall && start !== null) {
-            walls.push(horiz ? [start, a + d[2], b, a + d[2]] : [a + d[2], start, a + d[2], b]);
+            walls.push(horiz ? [start, a + d[2], b, a + d[2], s] : [a + d[2], start, a + d[2], b, s]);
             start = null;
           }
         }
@@ -121,22 +122,29 @@
 
   // Drawing, shared by the render worker and the main-thread fallback. v is the view: b0, b1 (screen position of
   // room (0, 0)'s corner), s (room size in screen px), k (canvas px per screen px), w and h (canvas size).
-  // Outline data d: walls and gaps as flat [x1, y1, x2, y2, ...] in room units, plus parts {glow, ticks, close}.
+  // Outline data d: walls as four flat [x1, y1, x2, y2, ...] lists in room units, one per outward side (north,
+  // south, west, east), gaps as one flat list, plus parts {glow, ticks, close}.
   hl.drawOutline = function (g, d, v) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, v.w, v.h);
     var s = v.s, k = v.k, wide = s < 40;
     if (!d || !d.walls || (!wide && !d.parts.close)) return;
-    if (!d.path) {
-      d.path = new Path2D();
-      for (var i = 0; i < d.walls.length; i += 4) { d.path.moveTo(d.walls[i], d.walls[i + 1]); d.path.lineTo(d.walls[i + 2], d.walls[i + 3]); }
+    if (!d.paths) d.paths = d.walls.map(function (list) {
+      var p = new Path2D();
+      for (var i = 0; i < list.length; i += 4) { p.moveTo(list[i], list[i + 1]); p.lineTo(list[i + 2], list[i + 3]); }
+      return p;
+    });
+    // Below zoom 8 (where dots become specks) the wall, glow and ticks shrink with the map; the wall never goes
+    // under 1 px. Each wall is pushed outward by half its width, so it sits just outside the rooms.
+    var f = Math.min(1, s / 8), wallPx = Math.max(1, 2 * f), out = wallPx / 2;
+    var outward = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    g.lineWidth = wallPx / s; g.lineCap = 'square'; g.strokeStyle = '#ff2400';
+    for (var side = 0; side < 4; side++) {
+      g.setTransform(s * k, 0, 0, s * k, (v.b0 + outward[side][0] * out) * k, (v.b1 + outward[side][1] * out) * k);
+      g.stroke(d.paths[side]);
     }
-    g.setTransform(s * k, 0, 0, s * k, v.b0 * k, v.b1 * k);
-    g.lineWidth = 2 / s; g.lineCap = 'square'; g.strokeStyle = '#ff2400';
-    g.stroke(d.path);
     g.setTransform(k, 0, 0, k, 0, 0);
-    // Below zoom 8 (where dots become specks) the glow and ticks shrink with the map.
-    var f = Math.min(1, s / 8), glowPx = 8.4 * f, glowBlur = 7 * f, tickPx = 4 * f;
+    var glowPx = 8.4 * f, glowBlur = 7 * f, tickPx = 4 * f;
     var w = v.w / k, h = v.h / k, pad = glowPx + glowBlur, glow = new Path2D(), ticks = new Path2D(), gp = d.gaps;
     for (var q = 0; q < gp.length; q += 4) {
       var x1 = v.b0 + gp[q] * s, y1 = v.b1 + gp[q + 1] * s, x2 = v.b0 + gp[q + 2] * s, y2 = v.b1 + gp[q + 3] * s;
