@@ -1,12 +1,14 @@
 // Endless Hell Labyrinth - IN COLOR: below zoom 120, where the page draws no labels, the finds and "Dig through"
 // drawn on a canvas over the map: text, then dots below zoom 40, then specks below zoom 8. Standing towers and
-// unusual finds are big red dots at any of these zooms (the whole map is searched every 30 seconds).
+// unusual finds are big red dots at any of these zooms. The whole map is indexed in the background, a few rows
+// a frame, every 5 seconds; each frame only draws the indexed items that are on screen, so zooming never waits
+// on a scan. "Dig through" rooms come from outline.js when it's on, else from this script's own door checks.
 // A room (gx, gy) has the id (gy + 667) * 1332 + gx + gy, and c26roombox(id) is its on-screen box.
-var BUILT_FOR = '1.3.2';
+var BUILT_FOR = '1.4';
 
 hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
-  var LABEL_ZOOM = 120, DOT_ZOOM = 40, SPECK_ZOOM = 8, ROW = 1332, OFFSET = 667, MAX = 664;
+  var ROW = 1332, OFFSET = 667, MAX = 664;
   var TOWER = / Tower$/, TOWER_EVERY = 30000;
   var NORMAL = {};
   ['A Gem Vein', 'A Meat Mound', 'A Whiteboard', 'A Cardboard Box', 'A Sober Demon', 'A Damned Elf',
@@ -15,96 +17,72 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
     'A Stench Tub', 'A Hot Tub', 'A Spooky Tub', 'A Tear in the World', 'The Helletype Terminal']
     .forEach(function (t) { NORMAL[t] = true; });
   var parts = hl.settings().zoomed;
-  var overlay = null, labels = [], scannedView = '', scannedAt = 0, towers = [], towersAt = -TOWER_EVERY;
+  var ROWS_PER_FRAME = 24, CHECKS_PER_FRAME = 300, REINDEX = 5000, SIZE = 1332;
+  var index = null, job = null, indexedAt = -REINDEX;
 
   function roomId(gx, gy) { return (gy + OFFSET) * ROW + gx + gy; }
   function color(text) { return hl.findColor(text); }
 
-  // Standing towers and unspent unusual finds, as [gx, gy]; loaded is false until the map has open rooms.
-  function findTowers() {
-    var out = []; out.loaded = false;
-    for (var gy = -OFFSET; gy <= MAX; gy++) for (var gx = -OFFSET; gx <= MAX; gx++) {
-      var id = roomId(gx, gy);
-      if (!c26roominfo(id)) continue;
-      out.loaded = true;
-      var t = c26title(id);
-      if (t && (TOWER.test(t) || !NORMAL[t]) && !c26spent(gx, gy)) out.push([gx, gy]);
-    }
-    return out;
+  // A background index of the map: finds as [text, gx, gy], towers and unusual finds as [gx, gy], and (only when
+  // outline.js is off) the "Dig through" rooms. Rows first, then the door checks, a few per frame.
+  function startIndex() {
+    return { gy: -OFFSET, finds: [], towers: [], loaded: false, near: parts.digthrough && !outlineOn()
+      ? new Uint8Array(SIZE * SIZE) : null, candidates: [], next: 0, digs: [] };
   }
-
-  // The labels of the rooms on screen, as [text, gx, gy]; b is the box of room (0, 0).
-  function scan(b, w, h) {
-    var s = b[2], out = [];
-    var x0 = Math.max(-OFFSET, Math.floor(-b[0] / s) - 1), x1 = Math.min(MAX, Math.ceil((w - b[0]) / s) + 1);
-    var y0 = Math.max(-OFFSET, Math.floor(-b[1] / s) - 1), y1 = Math.min(MAX, Math.ceil((h - b[1]) / s) + 1);
-    for (var gy = y0; gy <= y1; gy++) for (var gx = x0; gx <= x1; gx++) {
-      var id = roomId(gx, gy);
-      if (c26roominfo(id)) {
+  function stepIndex(j) {
+    if (j.gy <= MAX) {
+      var stop = Math.min(MAX, j.gy + ROWS_PER_FRAME - 1);
+      for (; j.gy <= stop; j.gy++) for (var gx = -OFFSET; gx <= MAX; gx++) {
+        var id = roomId(gx, j.gy);
+        if (!c26roominfo(id)) continue;
+        j.loaded = true;
+        if (j.near) markNear(j, gx, j.gy);
         var t = c26title(id);
-        if (t && !TOWER.test(t) && !c26spent(gx, gy) && !hl.findHidden(t)) out.push([t, gx, gy]);
-      } else if (parts.digthrough && (c26roominfo(roomId(gx - 1, gy)) || c26roominfo(roomId(gx + 1, gy))
-          || c26roominfo(roomId(gx, gy - 1)) || c26roominfo(roomId(gx, gy + 1)))
-          && c26frontierdoors(gx, gy)[0] > 0) {
-        out.push(['Dig through', gx, gy]);
+        if (!t || c26spent(gx, j.gy)) continue;
+        if (TOWER.test(t) || !NORMAL[t]) j.towers.push([gx, j.gy]);
+        if (!TOWER.test(t)) j.finds.push([t, gx, j.gy]);
       }
+      return false;
     }
-    return out;
+    var end = Math.min(j.candidates.length, j.next + CHECKS_PER_FRAME);
+    for (; j.next < end; j.next++) {
+      var c = j.candidates[j.next], d = c26frontierdoors(c[0], c[1]);
+      if (d && d[0] > 0) j.digs.push(c);
+    }
+    return j.next >= j.candidates.length;
+  }
+  // Closed rooms next to the open room (gx, gy) become door candidates, once each.
+  function markNear(j, gx, gy) {
+    [[gx - 1, gy], [gx + 1, gy], [gx, gy - 1], [gx, gy + 1]].forEach(function (p) {
+      if (p[0] < -OFFSET || p[0] > MAX || p[1] < -OFFSET || p[1] > MAX) return;
+      var i = (p[1] + OFFSET) * SIZE + p[0] + OFFSET;
+      if (j.near[i] || c26roominfo(roomId(p[0], p[1]))) return;
+      j.near[i] = 1; j.candidates.push(p);
+    });
+  }
+  function outlineOn() { var o = hl.settings().outline; return !!(o && o.on); }
+  function digRooms() { return outlineOn() ? (hl.doorRooms || []) : (index ? index.digs : []); }
+
+  // Send the drawing data when the index or the shared doors change: hidden kinds left out, colors resolved.
+  function send() {
+    var outline = hl.settings().outline, items = [];
+    index.finds.forEach(function (f) { if (!hl.findHidden(f[0])) items.push([f[0], color(f[0]), f[1], f[2]]); });
+    layer.data({ items: items, digs: parts.digthrough ? digRooms() : null, digColor: color('Dig through'),
+      towers: index.towers, towerColor: hl.kindColor('towers'), reddots: !!parts.reddots,
+      glowDoors: !!(outline && outline.on && outline.glow) });
   }
 
-  function placeOverlay(map) {
-    if (!overlay) {
-      overlay = document.createElement('canvas');
-      overlay.style.cssText = 'position:fixed;pointer-events:none;z-index:5';
-      document.body.appendChild(overlay);
-    }
-    var r = map.getBoundingClientRect();
-    if (overlay.width !== map.width || overlay.height !== map.height) { overlay.width = map.width; overlay.height = map.height; }
-    overlay.style.left = r.left + 'px'; overlay.style.top = r.top + 'px';
-    overlay.style.width = r.width + 'px'; overlay.style.height = r.height + 'px';
-    var g = overlay.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, overlay.width, overlay.height);
-    var k = hl.pixelScale(map);   // canvas pixels per screen pixel; room boxes are in screen pixels
-    g.setTransform(k, 0, 0, k, 0, 0);
-    return g;
-  }
-
-  function drawLabels(g, b, s) {
-    g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineJoin = 'round'; g.strokeStyle = '#fff';
-    for (var i = 0; i < labels.length; i++) {
-      var text = labels[i][0], c = color(text);
-      var x = b[0] + (labels[i][1] + 0.5) * s, y = b[1] + (labels[i][2] + 0.5) * s;
-      g.beginPath();
-      if (s < SPECK_ZOOM) { g.arc(x, y, Math.max(1.2, s / 2), 0, 2 * Math.PI); g.fillStyle = c; g.fill(); continue; }
-      if (s < DOT_ZOOM) { g.arc(x, y, 4, 0, 2 * Math.PI); g.fillStyle = c; g.fill(); g.lineWidth = 1.5; g.stroke(); continue; }
-      g.lineWidth = 3; g.strokeText(text, x, y); g.fillStyle = c; g.fillText(text, x, y);
-    }
-  }
-
-  function drawTowers(g, b, s, now) {
-    if (now - towersAt > (towers.loaded ? TOWER_EVERY : 1000)) { towers = findTowers(); towersAt = now; }
-    g.fillStyle = hl.kindColor('towers'); g.lineWidth = 2;
-    for (var j = 0; j < towers.length; j++) {
-      g.beginPath();
-      g.arc(b[0] + (towers[j][0] + 0.5) * s, b[1] + (towers[j][1] + 0.5) * s, 9, 0, 2 * Math.PI);
-      g.fill(); g.stroke();
-    }
-  }
-
+  var layer = null, sentIndex = null, sentDoors = -1;
   hl.safeFrame('zoomed', function (now) {
     var map = document.querySelector('#view canvas');
     if (!map) return;
-    var g = placeOverlay(map);
-    var b = c26roombox(roomId(0, 0)), s = b[2];
-    if (s >= LABEL_ZOOM) return;
-    var view = b.map(Math.round).join(',') + ',' + overlay.width + ',' + overlay.height;
-    if ((view !== scannedView && now - scannedAt > 150) || now - scannedAt > 2000) {
-      var k = hl.pixelScale(map);
-      labels = scan(b, overlay.width / k, overlay.height / k); scannedView = view; scannedAt = now;
-    }
-    drawLabels(g, b, s);
-    if (parts.reddots) drawTowers(g, b, s, now);
-  }, function () { if (overlay) overlay.remove(); });
+    if (job) { if (stepIndex(job)) { index = job; job = null; } }
+    else if (now - indexedAt > (index && index.loaded ? REINDEX : 1000)) { indexedAt = now; job = startIndex(); }
+    if (!index) return;
+    if (!layer) layer = hl.layer('zoomed', 5, hl.drawFinds);
+    var doorsAt = hl.doorRoomsAt || 0;
+    if (index !== sentIndex || doorsAt !== sentDoors) { sentIndex = index; sentDoors = doorsAt; send(); }
+    // Drawing happens on the layer's worker thread where the browser allows it.
+    layer.view(layer.place(map, c26roombox(roomId(0, 0))));
+  }, function () { if (layer) layer.remove(); });
 });

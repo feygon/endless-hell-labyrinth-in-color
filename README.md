@@ -29,7 +29,7 @@ or `hell_labyrinth uninstall [<reason>]`, if you want to tell me what's up.
 
 | Feature | What you see |
 |---|---|
-| Outline | Below zoom 40, a scarlet line around the explored area, with a gap and green door ticks wherever a "Dig through" leads out, and a soft glow so doors show when zoomed far out |
+| Outline | A scarlet line around the explored area and around every pocket inside it that has a "Dig through", with a gap and green door ticks wherever one leads out. Below zoom 40 a soft glow marks the doors (and replaces the "Dig through" dots); at zoom 40 and up the line stays, without the glow. A pocket with no "Dig through" is left as plain empty space |
 | Element colors | In accessible mode, links under "Hellish Area to Fight" in red (Hot), blue (Cold), dark gray (Spooky), green (Stench) and purple (Sleaze); hover for the element's name |
 | Colored finds | Each kind of find in its own color; a Giant Vein of Gems is red until you mine it for the day, then burnt orange |
 | Finds when zoomed out | Finds and "Dig through" stay visible below the zoom where the map stops drawing labels: text, then dots, then specks; towers and unusual finds are big red dots |
@@ -61,7 +61,7 @@ hell_labyrinth color <find> <#rrggbb>    its color, e.g. color gem vein #8888ff
 hell_labyrinth colors reset              every find back to its default color
 
 Features and parts:
-  outline   outline.ticks   outline.glow
+  outline   outline.ticks   outline.glow   outline.close
   colors    finds    links
   zoomed    zoomed.reddots   zoomed.digthrough
   initials  initials.farthest   initials.unusual   initials.autoopen

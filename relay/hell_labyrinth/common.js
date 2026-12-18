@@ -48,6 +48,183 @@
 
   // Canvas pixels per screen pixel for the map, measured from the canvas itself every time it's needed: display
   // scaling, browser zoom and other scripts that change the layout all change it, so it is never assumed.
+  // The map's closed areas (closed rooms joined side to side), on a size x size grid where open[i] is 1 for an
+  // open room. outside: areas that reach the edge or have at least holeMin rooms. area: an id (from 1) for every
+  // other closed area, the pockets. frontier: closed rooms of either kind next to an open room, the only places
+  // a door can be.
+  hl.hullAreas = function (open, size, holeMin) {
+    var n = size * size, outside = new Uint8Array(n), area = new Int32Array(n);
+    var seen = new Uint8Array(n), queue = new Int32Array(n), pockets = 0;
+    for (var start = 0; start < n; start++) {
+      if (open[start] || seen[start]) continue;
+      var head = 0, tail = 0, edge = false;
+      seen[start] = 1; queue[tail++] = start;
+      while (head < tail) {
+        var i = queue[head++], cx = i % size;
+        if (cx === 0 || cx === size - 1 || i < size || i >= n - size) edge = true;
+        if (cx > 0 && !open[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; queue[tail++] = i - 1; }
+        if (cx < size - 1 && !open[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; queue[tail++] = i + 1; }
+        if (i >= size && !open[i - size] && !seen[i - size]) { seen[i - size] = 1; queue[tail++] = i - size; }
+        if (i < n - size && !open[i + size] && !seen[i + size]) { seen[i + size] = 1; queue[tail++] = i + size; }
+      }
+      var q;
+      if (edge || tail >= holeMin) for (q = 0; q < tail; q++) outside[queue[q]] = 1;
+      else { pockets++; for (q = 0; q < tail; q++) area[queue[q]] = pockets; }
+    }
+    var frontier = [];
+    for (var j = 0; j < n; j++) {
+      if (open[j]) continue;
+      var jx = j % size;
+      if ((jx > 0 && open[j - 1]) || (jx < size - 1 && open[j + 1])
+        || (j >= size && open[j - size]) || (j < n - size && open[j + size])) frontier.push(j);
+    }
+    return { outside: outside, area: area, pockets: pockets, frontier: frontier };
+  };
+
+  // The hull's walls and door gaps, in grid units ([x1, y1, x2, y2]; room i covers [x, x + 1] x [y, y + 1]).
+  // A side of an open room is hull if the closed room there is outside, or is in a pocket with at least one door
+  // (a "Dig through"); a pocket with no door is a plain void and gets nothing. doors[i] is the mask of open
+  // rooms with a door into closed room i: 1 north, 2 east, 4 south, 8 west. box: [x0, y0, x1, y1] of open rooms.
+  hl.hullEdges = function (open, areas, doors, size, box) {
+    var outside = areas.outside, area = areas.area, breached = new Uint8Array(areas.pockets + 1);
+    for (var f = 0; f < areas.frontier.length; f++) {
+      var fi = areas.frontier[f];
+      if (area[fi] && doors[fi]) breached[area[fi]] = 1;
+    }
+    function hull(m) { return outside[m] || (area[m] && breached[area[m]]); }
+    var walls = [], gaps = [];
+    // [neighbour offset, its door bit for this room, x or y step of the edge, horizontal edge?]
+    var sides = [[-size, 4, 0, true], [size, 1, 1, true], [-1, 2, 0, false], [1, 8, 1, false]];
+    for (var s = 0; s < sides.length; s++) {
+      var d = sides[s], horiz = d[3];
+      var outer0 = horiz ? box[1] : box[0], outer1 = horiz ? box[3] : box[2];
+      var inner0 = horiz ? box[0] : box[1], inner1 = horiz ? box[2] : box[3];
+      for (var a = outer0; a <= outer1; a++) {
+        var start = null;
+        for (var b = inner0; b <= inner1 + 1; b++) {
+          var x = horiz ? b : a, y = horiz ? a : b, i = y * size + x, m = i + d[0];
+          var inMap = b <= inner1 && m >= 0 && m < size * size
+            && (horiz || (d[0] < 0 ? x > 0 : x < size - 1));
+          var edge = inMap && open[i] && hull(m), door = edge && (doors[m] & d[1]);
+          if (door) gaps.push(horiz ? [x, y + d[2], x + 1, y + d[2]] : [x + d[2], y, x + d[2], y + 1]);
+          var wall = edge && !door;
+          if (wall && start === null) start = b;
+          if (!wall && start !== null) {
+            walls.push(horiz ? [start, a + d[2], b, a + d[2]] : [a + d[2], start, a + d[2], b]);
+            start = null;
+          }
+        }
+      }
+    }
+    return { walls: walls, gaps: gaps };
+  };
+
+  // Drawing, shared by the render worker and the main-thread fallback. v is the view: b0, b1 (screen position of
+  // room (0, 0)'s corner), s (room size in screen px), k (canvas px per screen px), w and h (canvas size).
+  // Outline data d: walls and gaps as flat [x1, y1, x2, y2, ...] in room units, plus parts {glow, ticks, close}.
+  hl.drawOutline = function (g, d, v) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, v.w, v.h);
+    var s = v.s, k = v.k, wide = s < 40;
+    if (!d || !d.walls || (!wide && !d.parts.close)) return;
+    if (!d.path) {
+      d.path = new Path2D();
+      for (var i = 0; i < d.walls.length; i += 4) { d.path.moveTo(d.walls[i], d.walls[i + 1]); d.path.lineTo(d.walls[i + 2], d.walls[i + 3]); }
+    }
+    g.setTransform(s * k, 0, 0, s * k, v.b0 * k, v.b1 * k);
+    g.lineWidth = 2 / s; g.lineCap = 'square'; g.strokeStyle = '#ff2400';
+    g.stroke(d.path);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    // Below zoom 8 (where dots become specks) the glow and ticks shrink with the map.
+    var f = Math.min(1, s / 8), glowPx = 8.4 * f, glowBlur = 7 * f, tickPx = 4 * f;
+    var w = v.w / k, h = v.h / k, pad = glowPx + glowBlur, glow = new Path2D(), ticks = new Path2D(), gp = d.gaps;
+    for (var q = 0; q < gp.length; q += 4) {
+      var x1 = v.b0 + gp[q] * s, y1 = v.b1 + gp[q + 1] * s, x2 = v.b0 + gp[q + 2] * s, y2 = v.b1 + gp[q + 3] * s;
+      if (Math.max(x1, x2) < -pad || Math.min(x1, x2) > w + pad || Math.max(y1, y2) < -pad || Math.min(y1, y2) > h + pad) continue;
+      glow.moveTo(x1, y1); glow.lineTo(x2, y2);
+      if (y1 === y2) { ticks.moveTo(x1, y1 - tickPx); ticks.lineTo(x1, y1 + tickPx); ticks.moveTo(x2, y2 - tickPx); ticks.lineTo(x2, y2 + tickPx); }
+      else { ticks.moveTo(x1 - tickPx, y1); ticks.lineTo(x1 + tickPx, y1); ticks.moveTo(x2 - tickPx, y2); ticks.lineTo(x2 + tickPx, y2); }
+    }
+    if (d.parts.glow && wide) {
+      g.save();
+      g.strokeStyle = 'rgba(60, 220, 60, 0.385)'; g.lineWidth = glowPx; g.lineCap = 'round';
+      g.shadowColor = 'rgba(51, 255, 51, 0.7)'; g.shadowBlur = glowBlur * k;   // shadow blur ignores the transform
+      g.stroke(glow);
+      g.restore();
+    }
+    g.strokeStyle = '#228b22'; g.lineWidth = 2; g.lineCap = 'butt';
+    if (d.parts.ticks) g.stroke(ticks);
+  };
+
+  // Finds data d: items as [text, color, gx, gy] (hidden kinds already left out), digs as [gx, gy], digColor,
+  // towers as [gx, gy], towerColor, reddots, glowDoors (the outline's glow marks doors below zoom 40).
+  // Text at zoom 40-120; dots and specks below, batched into one path per color.
+  hl.drawFinds = function (g, d, v) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, v.w, v.h);
+    var s = v.s;
+    if (!d || s >= 120) return;
+    g.setTransform(v.k, 0, 0, v.k, 0, 0);
+    var w = v.w / v.k, h = v.h / v.k, pad = 60, paths = {}, dots = s < 40;
+    g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    function put(text, c, gx, gy) {
+      var x = v.b0 + (gx + 0.5) * s, y = v.b1 + (gy + 0.5) * s;
+      if (x < -pad || y < -pad || x > w + pad || y > h + pad) return;
+      if (dots) {
+        var p = paths[c] || (paths[c] = new Path2D()), r = s < 8 ? Math.max(1.2, s / 2) : 4;
+        p.moveTo(x + r, y); p.arc(x, y, r, 0, 2 * Math.PI);
+        return;
+      }
+      g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeText(text, x, y); g.fillStyle = c; g.fillText(text, x, y);
+    }
+    for (var i = 0; i < d.items.length; i++) put(d.items[i][0], d.items[i][1], d.items[i][2], d.items[i][3]);
+    if (d.digs && !(dots && d.glowDoors)) for (var j = 0; j < d.digs.length; j++) put('Dig through', d.digColor, d.digs[j][0], d.digs[j][1]);
+    g.strokeStyle = '#fff'; g.lineWidth = 1.5;
+    for (var c in paths) { g.fillStyle = c; g.fill(paths[c]); if (s >= 8) g.stroke(paths[c]); }
+    if (d.reddots && d.towers.length) {
+      var t = new Path2D();
+      for (var n = 0; n < d.towers.length; n++) {
+        var tx = v.b0 + (d.towers[n][0] + 0.5) * s, ty = v.b1 + (d.towers[n][1] + 0.5) * s;
+        t.moveTo(tx + 9, ty); t.arc(tx, ty, 9, 0, 2 * Math.PI);
+      }
+      g.fillStyle = d.towerColor; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(t); g.stroke(t);
+    }
+  };
+
+  // An overlay canvas over the map, drawn by a worker thread where the browser can hand a canvas to one, and by
+  // draw(g, data, view) on the main thread otherwise. place(map) keeps it on the map and returns the view;
+  // data(d) and view(v) redraw only when something changed.
+  hl.layer = function (kind, z, draw) {
+    var canvas = document.createElement('canvas'), worker = null, data = null, lastKey = '', dirty = true;
+    canvas.style.cssText = 'position:fixed;pointer-events:none;z-index:' + z;
+    document.body.appendChild(canvas);
+    if (canvas.transferControlToOffscreen && typeof Worker === 'function') {
+      try {
+        var off = canvas.transferControlToOffscreen();
+        worker = new Worker((hl.renderUrl || '/hell_labyrinth/render.js') + '?v=' + (hl.settings() || {}).version);
+        worker.postMessage({ init: kind, canvas: off }, [off]);
+      } catch (e) { worker = null; }
+    }
+    return {
+      remove: function () { if (worker) worker.terminate(); canvas.remove(); },
+      place: function (map, b) {
+        var r = map.getBoundingClientRect();
+        canvas.style.left = r.left + 'px'; canvas.style.top = r.top + 'px';
+        canvas.style.width = r.width + 'px'; canvas.style.height = r.height + 'px';
+        return { b0: b[0], b1: b[1], s: b[2], k: hl.pixelScale(map), w: map.width, h: map.height };
+      },
+      data: function (d) { data = d; dirty = true; if (worker) worker.postMessage({ data: d }); },
+      view: function (v) {
+        var key = [v.b0, v.b1, v.s, v.k, v.w, v.h].join(',');
+        if (key === lastKey && !dirty) return;
+        lastKey = key; dirty = false;
+        if (worker) { worker.postMessage({ view: v }); return; }
+        if (canvas.width !== v.w || canvas.height !== v.h) { canvas.width = v.w; canvas.height = v.h; }
+        draw(canvas.getContext('2d'), data, v);
+      }
+    };
+  };
+
   hl.pixelScale = function (map) {
     return map && map.clientWidth > 0 ? map.width / map.clientWidth : 1;
   };
