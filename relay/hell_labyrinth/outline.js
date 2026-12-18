@@ -12,12 +12,12 @@
 //            over the whole frontier), so the rooms are checked a few hundred per frame.
 // The outline is rebuilt every 30 seconds (every second while the map data is still arriving, until the count
 // of open rooms holds still); the last one stays on screen meanwhile. It is drawn on its own canvas under the dots, which ignores clicks.
-var BUILT_FOR = '1.3.3';
+var BUILT_FOR = '1.3.4';
 
 hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
   var parts = hl.settings().outline;
-  var DOT_ZOOM = 40, ROW = 1332, OFFSET = 667, SIZE = 1332, EVERY = 30000, CHECKS_PER_FRAME = 300, HOLE_MIN = 100;
+  var SPECK_ZOOM = 8, DOT_ZOOM = 40, ROW = 1332, OFFSET = 667, SIZE = 1332, EVERY = 30000, CHECKS_PER_FRAME = 300, HOLE_MIN = 100;
   var WALL = '#ff2400', DOOR = '#228b22', WALL_PX = 2, TICK_PX = 4;
   var GLOW = 'rgba(60, 220, 60, 0.385)', GLOW_SHADOW = 'rgba(51, 255, 51, 0.7)', GLOW_PX = 8.4, GLOW_BLUR = 7;
   var NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8;
@@ -106,7 +106,9 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
 
     // Doors: a green glow along each gap, wider than the "Dig through" dots drawn over it, so it shows when
     // zoomed far out; and a tick across the wall line at each end of the gap, in screen pixels.
-    var w = canvas.width / k, h = canvas.height / k, pad = GLOW_PX + GLOW_BLUR;
+    // Below zoom 8 (where dots become specks) the glow and ticks shrink with the map instead of staying fixed.
+    var f = Math.min(1, s / SPECK_ZOOM), glowPx = GLOW_PX * f, glowBlur = GLOW_BLUR * f, tickPx = TICK_PX * f;
+    var w = canvas.width / k, h = canvas.height / k, pad = glowPx + glowBlur;
     var glow = new Path2D(), ticks = new Path2D();
     for (var q = 0; q < gaps.length; q++) {
       var x1 = b[0] + gaps[q][0] * s, y1 = b[1] + gaps[q][1] * s, x2 = b[0] + gaps[q][2] * s, y2 = b[1] + gaps[q][3] * s;
@@ -114,19 +116,19 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
         || Math.max(y1, y2) < -pad || Math.min(y1, y2) > h + pad) continue;
       glow.moveTo(x1, y1); glow.lineTo(x2, y2);
       if (y1 === y2) {   // a horizontal wall: vertical ticks
-        ticks.moveTo(x1, y1 - TICK_PX); ticks.lineTo(x1, y1 + TICK_PX);
-        ticks.moveTo(x2, y2 - TICK_PX); ticks.lineTo(x2, y2 + TICK_PX);
+        ticks.moveTo(x1, y1 - tickPx); ticks.lineTo(x1, y1 + tickPx);
+        ticks.moveTo(x2, y2 - tickPx); ticks.lineTo(x2, y2 + tickPx);
       } else {           // a vertical wall: horizontal ticks
-        ticks.moveTo(x1 - TICK_PX, y1); ticks.lineTo(x1 + TICK_PX, y1);
-        ticks.moveTo(x2 - TICK_PX, y2); ticks.lineTo(x2 + TICK_PX, y2);
+        ticks.moveTo(x1 - tickPx, y1); ticks.lineTo(x1 + tickPx, y1);
+        ticks.moveTo(x2 - tickPx, y2); ticks.lineTo(x2 + tickPx, y2);
       }
     }
     g.save();
     g.strokeStyle = GLOW;
-    g.lineWidth = GLOW_PX;
+    g.lineWidth = glowPx;
     g.lineCap = 'round';
     g.shadowColor = GLOW_SHADOW;
-    g.shadowBlur = GLOW_BLUR * k;   // shadow blur ignores the transform
+    g.shadowBlur = glowBlur * k;   // shadow blur ignores the transform
     if (parts.glow && wide) g.stroke(glow);
     g.restore();
     g.strokeStyle = DOOR;
