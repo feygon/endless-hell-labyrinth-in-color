@@ -23,7 +23,7 @@ module.exports = {
   'text at zoom 40 to 120': () => { const g = ctx(); hl.drawFinds(g, data(false), view(60)); assert.strictEqual(g.texts, 4); },
   'nothing at zoom 120 and up': () => { const g = ctx(); hl.drawFinds(g, data(false), view(130)); assert.strictEqual(g.texts + g.fills.length, 0); },
   'outline only at close zoom when switched on': () => {
-    const d = c => ({ walls: [0, 0, 1, 0], gaps: [], parts: { glow: true, ticks: true, close: c } });
+    const d = c => ({ walls: [[0, 0, 1, 0], [], [], []], gaps: [], parts: { glow: true, ticks: true, close: c } });
     let g = ctx(); hl.drawOutline(g, d(false), view(60)); assert.strictEqual(g.strokes, 0);
     g = ctx(); hl.drawOutline(g, d(true), view(60)); assert.ok(g.strokes > 0);
   }

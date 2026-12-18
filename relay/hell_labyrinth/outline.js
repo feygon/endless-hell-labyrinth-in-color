@@ -12,7 +12,7 @@
 //            over the whole frontier), so the rooms are checked a few hundred per frame.
 // The outline is rebuilt every 30 seconds (every second while the map data is still arriving, until the count
 // of open rooms holds still); the last one stays on screen meanwhile. It is drawn on its own canvas under the dots, which ignores clicks, by hl.drawOutline (common.js), on a worker thread where the browser allows it.
-var BUILT_FOR = '1.4';
+var BUILT_FOR = '1.4.1';
 
 hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
@@ -53,8 +53,8 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
 
   // The walls as one path, and the gaps, from a finished job, in room units.
   function finishJob(j) {
-    var e = hl.hullEdges(j.open, j.areas, j.doors, SIZE, j.box), wl = [], gl = [];
-    e.walls.forEach(function (w) { wl.push(w[0] - OFFSET, w[1] - OFFSET, w[2] - OFFSET, w[3] - OFFSET); });
+    var e = hl.hullEdges(j.open, j.areas, j.doors, SIZE, j.box), wl = [[], [], [], []], gl = [];
+    e.walls.forEach(function (w) { wl[w[4]].push(w[0] - OFFSET, w[1] - OFFSET, w[2] - OFFSET, w[3] - OFFSET); });
     e.gaps.forEach(function (w) { gl.push(w[0] - OFFSET, w[1] - OFFSET, w[2] - OFFSET, w[3] - OFFSET); });
     built = true;
     // Share the "Dig through" rooms with zoomed.js, so it doesn't check the doors again.
