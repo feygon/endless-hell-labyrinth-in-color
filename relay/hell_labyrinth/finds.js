@@ -1,7 +1,7 @@
 // Endless Hell Labyrinth - IN COLOR: the map's find labels in their own colors (the page draws them in #3a2408,
 // and "Dig through" in the room color), using the player's colors (common.js). A Giant Vein of Gems is red until
 // mined today, then burnt orange, unless the player chose other colors.
-var BUILT_FOR = '1.3.4';
+var BUILT_FOR = '1.4';
 
 hl.start('finds.js', BUILT_FOR, [], function () {
   hl.patchOnce('fillText', function () {

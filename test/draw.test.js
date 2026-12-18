@@ -1,0 +1,30 @@
+const assert = require('node:assert');
+const path = require('path');
+global.window = global.window || {};
+const hl = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
+
+// A Path2D and 2D context that only count what is drawn.
+global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc() { this.n++; } };
+function ctx() {
+  const c = { fills: [], strokes: 0, texts: 0 };
+  ['setTransform', 'clearRect', 'save', 'restore', 'strokeText'].forEach(m => { c[m] = () => {}; });
+  c.fillText = () => { c.texts++; };
+  c.fill = p => { c.fills.push(p.n); };
+  c.stroke = () => { c.strokes++; };
+  return c;
+}
+const view = s => ({ b0: 0, b1: 0, s: s, k: 1, w: 800, h: 600 });
+const data = glowDoors => ({ items: [['A Gem Vein', '#00f', 1, 1], ['A Gem Vein', '#00f', 2, 1], ['A Whiteboard', '#080', 3, 1]],
+  digs: [[4, 1]], digColor: '#03d', towers: [], towerColor: '#e00', reddots: true, glowDoors: glowDoors });
+
+module.exports = {
+  'dots are one fill per color': () => { const g = ctx(); hl.drawFinds(g, data(false), view(20)); assert.deepStrictEqual(g.fills.sort(), [1, 1, 2]); },
+  'no Dig through dots under the glow': () => { const g = ctx(); hl.drawFinds(g, data(true), view(20)); assert.deepStrictEqual(g.fills.sort(), [1, 2]); },
+  'text at zoom 40 to 120': () => { const g = ctx(); hl.drawFinds(g, data(false), view(60)); assert.strictEqual(g.texts, 4); },
+  'nothing at zoom 120 and up': () => { const g = ctx(); hl.drawFinds(g, data(false), view(130)); assert.strictEqual(g.texts + g.fills.length, 0); },
+  'outline only at close zoom when switched on': () => {
+    const d = c => ({ walls: [0, 0, 1, 0], gaps: [], parts: { glow: true, ticks: true, close: c } });
+    let g = ctx(); hl.drawOutline(g, d(false), view(60)); assert.strictEqual(g.strokes, 0);
+    g = ctx(); hl.drawOutline(g, d(true), view(60)); assert.ok(g.strokes > 0);
+  }
+};
