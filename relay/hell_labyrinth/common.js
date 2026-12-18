@@ -48,6 +48,77 @@
 
   // Canvas pixels per screen pixel for the map, measured from the canvas itself every time it's needed: display
   // scaling, browser zoom and other scripts that change the layout all change it, so it is never assumed.
+  // The map's closed areas (closed rooms joined side to side), on a size x size grid where open[i] is 1 for an
+  // open room. outside: areas that reach the edge or have at least holeMin rooms. area: an id (from 1) for every
+  // other closed area, the pockets. frontier: closed rooms of either kind next to an open room, the only places
+  // a door can be.
+  hl.hullAreas = function (open, size, holeMin) {
+    var n = size * size, outside = new Uint8Array(n), area = new Int32Array(n);
+    var seen = new Uint8Array(n), queue = new Int32Array(n), pockets = 0;
+    for (var start = 0; start < n; start++) {
+      if (open[start] || seen[start]) continue;
+      var head = 0, tail = 0, edge = false;
+      seen[start] = 1; queue[tail++] = start;
+      while (head < tail) {
+        var i = queue[head++], cx = i % size;
+        if (cx === 0 || cx === size - 1 || i < size || i >= n - size) edge = true;
+        if (cx > 0 && !open[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; queue[tail++] = i - 1; }
+        if (cx < size - 1 && !open[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; queue[tail++] = i + 1; }
+        if (i >= size && !open[i - size] && !seen[i - size]) { seen[i - size] = 1; queue[tail++] = i - size; }
+        if (i < n - size && !open[i + size] && !seen[i + size]) { seen[i + size] = 1; queue[tail++] = i + size; }
+      }
+      var q;
+      if (edge || tail >= holeMin) for (q = 0; q < tail; q++) outside[queue[q]] = 1;
+      else { pockets++; for (q = 0; q < tail; q++) area[queue[q]] = pockets; }
+    }
+    var frontier = [];
+    for (var j = 0; j < n; j++) {
+      if (open[j]) continue;
+      var jx = j % size;
+      if ((jx > 0 && open[j - 1]) || (jx < size - 1 && open[j + 1])
+        || (j >= size && open[j - size]) || (j < n - size && open[j + size])) frontier.push(j);
+    }
+    return { outside: outside, area: area, pockets: pockets, frontier: frontier };
+  };
+
+  // The hull's walls and door gaps, in grid units ([x1, y1, x2, y2]; room i covers [x, x + 1] x [y, y + 1]).
+  // A side of an open room is hull if the closed room there is outside, or is in a pocket with at least one door
+  // (a "Dig through"); a pocket with no door is a plain void and gets nothing. doors[i] is the mask of open
+  // rooms with a door into closed room i: 1 north, 2 east, 4 south, 8 west. box: [x0, y0, x1, y1] of open rooms.
+  hl.hullEdges = function (open, areas, doors, size, box) {
+    var outside = areas.outside, area = areas.area, breached = new Uint8Array(areas.pockets + 1);
+    for (var f = 0; f < areas.frontier.length; f++) {
+      var fi = areas.frontier[f];
+      if (area[fi] && doors[fi]) breached[area[fi]] = 1;
+    }
+    function hull(m) { return outside[m] || (area[m] && breached[area[m]]); }
+    var walls = [], gaps = [];
+    // [neighbour offset, its door bit for this room, x or y step of the edge, horizontal edge?]
+    var sides = [[-size, 4, 0, true], [size, 1, 1, true], [-1, 2, 0, false], [1, 8, 1, false]];
+    for (var s = 0; s < sides.length; s++) {
+      var d = sides[s], horiz = d[3];
+      var outer0 = horiz ? box[1] : box[0], outer1 = horiz ? box[3] : box[2];
+      var inner0 = horiz ? box[0] : box[1], inner1 = horiz ? box[2] : box[3];
+      for (var a = outer0; a <= outer1; a++) {
+        var start = null;
+        for (var b = inner0; b <= inner1 + 1; b++) {
+          var x = horiz ? b : a, y = horiz ? a : b, i = y * size + x, m = i + d[0];
+          var inMap = b <= inner1 && m >= 0 && m < size * size
+            && (horiz || (d[0] < 0 ? x > 0 : x < size - 1));
+          var edge = inMap && open[i] && hull(m), door = edge && (doors[m] & d[1]);
+          if (door) gaps.push(horiz ? [x, y + d[2], x + 1, y + d[2]] : [x + d[2], y, x + d[2], y + 1]);
+          var wall = edge && !door;
+          if (wall && start === null) start = b;
+          if (!wall && start !== null) {
+            walls.push(horiz ? [start, a + d[2], b, a + d[2]] : [a + d[2], start, a + d[2], b]);
+            start = null;
+          }
+        }
+      }
+    }
+    return { walls: walls, gaps: gaps };
+  };
+
   hl.pixelScale = function (map) {
     return map && map.clientWidth > 0 ? map.width / map.clientWidth : 1;
   };

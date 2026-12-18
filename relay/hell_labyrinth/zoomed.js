@@ -2,7 +2,7 @@
 // drawn on a canvas over the map: text, then dots below zoom 40, then specks below zoom 8. Standing towers and
 // unusual finds are big red dots at any of these zooms (the whole map is searched every 30 seconds).
 // A room (gx, gy) has the id (gy + 667) * 1332 + gx + gy, and c26roombox(id) is its on-screen box.
-var BUILT_FOR = '1.3.2';
+var BUILT_FOR = '1.3.3';
 
 hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
@@ -73,8 +73,11 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
   function drawLabels(g, b, s) {
     g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineJoin = 'round'; g.strokeStyle = '#fff';
+    var outline = hl.settings().outline;   // below zoom 40 the outline's green glow marks the doors
+    var glowDoors = s < DOT_ZOOM && outline && outline.on && outline.glow;
     for (var i = 0; i < labels.length; i++) {
       var text = labels[i][0], c = color(text);
+      if (glowDoors && text === 'Dig through') continue;
       var x = b[0] + (labels[i][1] + 0.5) * s, y = b[1] + (labels[i][2] + 0.5) * s;
       g.beginPath();
       if (s < SPECK_ZOOM) { g.arc(x, y, Math.max(1.2, s / 2), 0, 2 * Math.PI); g.fillStyle = c; g.fill(); continue; }

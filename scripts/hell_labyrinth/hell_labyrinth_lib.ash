@@ -3,11 +3,11 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.3.2";
+string HL_VERSION = "1.3.3";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
-	"outline", "outline.ticks", "outline.glow",
+	"outline", "outline.ticks", "outline.glow", "outline.close",
 	"colors",
 	"finds",
 	"zoomed", "zoomed.reddots", "zoomed.digthrough",
@@ -109,7 +109,7 @@ string hl_settings_json(boolean show_now) {
 	}
 	return "{\"version\": \"" + HL_VERSION + "\""
 		+ ", \"outline\": {" + hl_json_bool("on", hl_is_on("outline")) + ", " + hl_json_bool("ticks", hl_is_on("outline.ticks"))
-		+ ", " + hl_json_bool("glow", hl_is_on("outline.glow")) + "}"
+		+ ", " + hl_json_bool("glow", hl_is_on("outline.glow")) + ", " + hl_json_bool("close", hl_is_on("outline.close")) + "}"
 		+ ", \"colors\": {" + hl_json_bool("on", hl_is_on("colors")) + "}"
 		+ ", \"finds\": {" + hl_json_bool("on", hl_is_on("finds"))
 		+ ", " + hl_json_bool("giantVeinUsed", get_property("_hellLabyrinth.giantVeinUsed") == "true") + ", " + hl_kinds_json() + "}"
@@ -257,7 +257,7 @@ string hl_cli_help_html() {
 		+ "hell_labyrinth hello                     tell the author you're using it: one short kmail, once\n"
 		+ "hell_labyrinth uninstall [&lt;reason&gt;]      remove the package; with a reason, first kmails it to the author\n\n"
 		+ "Features and parts:\n"
-		+ "  outline   outline.ticks   outline.glow\n"
+		+ "  outline   outline.ticks   outline.glow   outline.close\n"
 		+ "  colors    finds    links\n"
 		+ "  zoomed    zoomed.reddots   zoomed.digthrough\n"
 		+ "  initials  initials.farthest   initials.unusual   initials.autoopen\n\n"

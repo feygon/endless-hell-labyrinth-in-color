@@ -84,7 +84,7 @@ void test_switches() {
 	check("part off when feature off", !hl_is_on("outline.ticks"));
 	set_property(feature, saved_feature);
 	set_property(part, saved_part);
-	check("switch list", count(HL_SWITCHES) == 13);
+	check("switch list", count(HL_SWITCHES) == 14);
 	check("version 1.3.2 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.3.2\""));
 	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.3.2: too slow on my laptop");
 	check("uninstall text without a reason", hl_uninstall_text("   ") == "");
