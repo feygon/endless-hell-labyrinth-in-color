@@ -4,7 +4,7 @@
 // a frame, every 5 seconds; each frame only draws the indexed items that are on screen, so zooming never waits
 // on a scan. "Dig through" rooms come from outline.js when it's on, else from this script's own door checks.
 // A room (gx, gy) has the id (gy + 667) * 1332 + gx + gy, and c26roombox(id) is its on-screen box.
-var BUILT_FOR = '1.4.1';
+var BUILT_FOR = '1.4.2';
 
 hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
@@ -72,7 +72,44 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
       glowDoors: !!(outline && outline.on && outline.glow) });
   }
 
-  var layer = null, sentIndex = null, sentDoors = -1;
+  // A find or "Dig through" the player clicked: hidden at once, until the page marks it spent (or, for a door,
+  // opens the room) and it is dropped from the index; given up on after 20 seconds if nothing happened.
+  var layer = null, sentIndex = null, sentDoors = -1, clicked = [];
+  function hideClicked() { layer.hide(clicked.map(function (c) { return [c.gx, c.gy]; })); }
+  document.addEventListener('click', function (ev) {
+    var map = document.querySelector('#view canvas');
+    if (!map || ev.target !== map || !index || !layer || typeof c26roombox !== 'function') return;
+    var r = map.getBoundingClientRect(), b = c26roombox(roomId(0, 0)), s = b[2];
+    if (s >= 120) return;   // the page draws its own labels
+    var px = ev.clientX - r.left, py = ev.clientY - r.top, reach = Math.max(6, s / 2), best = null, bestD = reach * reach;
+    function near(gx, gy, dig) {
+      var dx = b[0] + (gx + 0.5) * s - px, dy = b[1] + (gy + 0.5) * s - py, d = dx * dx + dy * dy;
+      if (d <= bestD) { bestD = d; best = { gx: gx, gy: gy, dig: dig, at: Date.now() }; }
+    }
+    index.finds.forEach(function (f) { near(f[1], f[2], false); });
+    index.towers.forEach(function (t) { near(t[0], t[1], false); });
+    if (parts.digthrough) digRooms().forEach(function (p) { near(p[0], p[1], true); });
+    if (best) { clicked.push(best); hideClicked(); }
+  }, true);
+  function settleClicked() {
+    var now = Date.now(), changed = false;
+    clicked = clicked.filter(function (c) {
+      var done = c26spent(c.gx, c.gy) || (c.dig && c26roominfo(roomId(c.gx, c.gy)));
+      if (!done && now - c.at < 20000) return true;
+      if (done) {
+        var gone = function (p) { return !(p[0] === c.gx && p[1] === c.gy); };
+        index.finds = index.finds.filter(function (f) { return f[1] !== c.gx || f[2] !== c.gy; });
+        index.towers = index.towers.filter(gone);
+        index.digs = index.digs.filter(gone);
+        if (hl.doorRooms) hl.doorRooms = hl.doorRooms.filter(gone);
+        changed = true;
+      }
+      return false;
+    });
+    if (changed) { send(); }
+    if (changed || clicked.length === 0) hideClicked();
+  }
+
   hl.safeFrame('zoomed', function (now) {
     var map = document.querySelector('#view canvas');
     if (!map) return;
@@ -82,6 +119,7 @@ hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roo
     if (!layer) layer = hl.layer('zoomed', 5, hl.drawFinds);
     var doorsAt = hl.doorRoomsAt || 0;
     if (index !== sentIndex || doorsAt !== sentDoors) { sentIndex = index; sentDoors = doorsAt; send(); }
+    if (clicked.length) settleClicked();
     // Drawing happens on the layer's worker thread where the browser allows it.
     layer.view(layer.place(map, c26roombox(roomId(0, 0))));
   }, function () { if (layer) layer.remove(); });

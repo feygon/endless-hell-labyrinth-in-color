@@ -1,7 +1,7 @@
 // Endless Hell Labyrinth - IN COLOR: in accessible mode, the links under "Hellish Area to Fight" (#accfight) in
 // their element's color, with the element as the link's title; Default rooms keep the page's own color. The
 // page builds the lists when accessible mode opens (and on each switch), so new links are colored as they appear.
-var BUILT_FOR = '1.4.1';
+var BUILT_FOR = '1.4.2';
 
 hl.start('colors.js', BUILT_FOR, [], function () {
   function colorLinks() {

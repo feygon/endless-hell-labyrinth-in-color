@@ -21,6 +21,11 @@ module.exports = {
   'dots are one fill per color': () => { const g = ctx(); hl.drawFinds(g, data(false), view(20)); assert.deepStrictEqual(g.fills.sort(), [1, 1, 2]); },
   'no Dig through dots under the glow': () => { const g = ctx(); hl.drawFinds(g, data(true), view(20)); assert.deepStrictEqual(g.fills.sort(), [1, 2]); },
   'text at zoom 40 to 120': () => { const g = ctx(); hl.drawFinds(g, data(false), view(60)); assert.strictEqual(g.texts, 4); },
+  'clicked rooms are left out until the data catches up': () => {
+    const g = ctx(), d = data(false); d.hide = [[1, 1], [4, 1]]; d.towers = [[7, 7]]; d.hide.push([7, 7]);
+    hl.drawFinds(g, d, view(20));
+    assert.deepStrictEqual(g.fills.sort(), [0, 1, 1]);   // a gem vein and the whiteboard remain; the hidden tower leaves an empty path
+  },
   'nothing at zoom 120 and up': () => { const g = ctx(); hl.drawFinds(g, data(false), view(130)); assert.strictEqual(g.texts + g.fills.length, 0); },
   'outline only at close zoom when switched on': () => {
     const d = c => ({ walls: [[0, 0, 1, 0], [], [], []], gaps: [], parts: { glow: true, ticks: true, close: c } });
