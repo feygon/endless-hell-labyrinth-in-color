@@ -238,6 +238,30 @@
     };
   };
 
+  // Giant Vein of Gems tracking. entries: [{n, x, y, el}] from the page's list; seen: {"x,y": time} or null before
+  // the first look. The first look only records what is already there (time 0); after that a vein not yet seen
+  // is stamped with `now`. Returns {seen, changed}.
+  hl.veinSeen = function (entries, seen, now) {
+    if (!entries.length) return { seen: seen, changed: false };
+    var base = seen === null || seen === undefined, out = base ? {} : seen, changed = base;
+    entries.forEach(function (e) {
+      var k = e.x + ',' + e.y;
+      if (!(k in out)) { out[k] = base ? 0 : now; changed = true; }
+    });
+    return { seen: out, changed: changed };
+  };
+
+  // The veins to pin, by element: newest (stamped after the first look, latest wins) and furthest from 0,0.
+  hl.veinPins = function (entries, seen) {
+    var newest = {}, furthest = {};
+    entries.forEach(function (e) {
+      var t = (seen || {})[e.x + ',' + e.y] || 0, d = e.x * e.x + e.y * e.y;
+      if (t > 0 && (!newest[e.el] || t >= newest[e.el].t)) newest[e.el] = { e: e, t: t };
+      if (!furthest[e.el] || d > furthest[e.el].d) furthest[e.el] = { e: e, d: d };
+    });
+    return { newest: newest, furthest: furthest };
+  };
+
   hl.pixelScale = function (map) {
     return map && map.clientWidth > 0 ? map.width / map.clientWidth : 1;
   };

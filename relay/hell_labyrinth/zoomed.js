@@ -4,7 +4,7 @@
 // a frame, every 5 seconds; each frame only draws the indexed items that are on screen, so zooming never waits
 // on a scan. "Dig through" rooms come from outline.js when it's on, else from this script's own door checks.
 // A room (gx, gy) has the id (gy + 667) * 1332 + gx + gy, and c26roombox(id) is its on-screen box.
-var BUILT_FOR = '1.4.3';
+var BUILT_FOR = '1.4.4';
 
 hl.start('zoomed.js', BUILT_FOR, ['c26roominfo', 'c26title', 'c26spent', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;

@@ -2,7 +2,7 @@
 // canvas the page hands over, so the drawing runs off the page's main thread while the map zooms. The page sends
 // the data when it changes and the view (where the map is, and its zoom) when it moves; the drawing code is
 // common.js's, the same the page uses where a browser can't hand a canvas to a worker.
-var BUILT_FOR = '1.4.3';
+var BUILT_FOR = '1.4.4';
 
 importScripts('common.js?v=' + BUILT_FOR);
 var kind = null, canvas = null, g = null, data = null, view = null, queued = false;
