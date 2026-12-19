@@ -12,7 +12,7 @@
 //            over the whole frontier), so the rooms are checked a few hundred per frame.
 // The outline is rebuilt every 30 seconds (every second while the map data is still arriving, until the count
 // of open rooms holds still); the last one stays on screen meanwhile. It is drawn on its own canvas under the dots, which ignores clicks, by hl.drawOutline (common.js), on a worker thread where the browser allows it.
-var BUILT_FOR = '1.4.1';
+var BUILT_FOR = '1.4.4';
 
 hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;

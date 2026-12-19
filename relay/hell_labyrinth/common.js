@@ -173,9 +173,11 @@
     var s = v.s;
     if (!d || s >= 120) return;
     g.setTransform(v.k, 0, 0, v.k, 0, 0);
-    var w = v.w / v.k, h = v.h / v.k, pad = 60, paths = {}, dots = s < 40;
+    var w = v.w / v.k, h = v.h / v.k, pad = 60, paths = {}, dots = s < 40, gone = {};
+    (d.hide || []).forEach(function (p) { gone[p[0] + ',' + p[1]] = true; });   // clicked, waiting for the page to catch up
     g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     function put(text, c, gx, gy) {
+      if (gone[gx + ',' + gy]) return;
       var x = v.b0 + (gx + 0.5) * s, y = v.b1 + (gy + 0.5) * s;
       if (x < -pad || y < -pad || x > w + pad || y > h + pad) return;
       if (dots) {
@@ -192,6 +194,7 @@
     if (d.reddots && d.towers.length) {
       var t = new Path2D();
       for (var n = 0; n < d.towers.length; n++) {
+        if (gone[d.towers[n][0] + ',' + d.towers[n][1]]) continue;
         var tx = v.b0 + (d.towers[n][0] + 0.5) * s, ty = v.b1 + (d.towers[n][1] + 0.5) * s;
         t.moveTo(tx + 9, ty); t.arc(tx, ty, 9, 0, 2 * Math.PI);
       }
@@ -203,7 +206,7 @@
   // draw(g, data, view) on the main thread otherwise. place(map) keeps it on the map and returns the view;
   // data(d) and view(v) redraw only when something changed.
   hl.layer = function (kind, z, draw) {
-    var canvas = document.createElement('canvas'), worker = null, data = null, lastKey = '', dirty = true;
+    var canvas = document.createElement('canvas'), worker = null, data = null, lastKey = '', dirty = true, hideList = [];
     canvas.style.cssText = 'position:fixed;pointer-events:none;z-index:' + z;
     document.body.appendChild(canvas);
     if (canvas.transferControlToOffscreen && typeof Worker === 'function') {
@@ -221,7 +224,9 @@
         canvas.style.width = r.width + 'px'; canvas.style.height = r.height + 'px';
         return { b0: b[0], b1: b[1], s: b[2], k: hl.pixelScale(map), w: map.width, h: map.height };
       },
-      data: function (d) { data = d; dirty = true; if (worker) worker.postMessage({ data: d }); },
+      data: function (d) { d.hide = hideList; data = d; dirty = true; if (worker) worker.postMessage({ data: d }); },
+      // Rooms to leave out of the drawing at once, as [gx, gy] pairs, until the data catches up.
+      hide: function (list) { hideList = list; if (data) data.hide = list; dirty = true; if (worker) worker.postMessage({ hide: list }); },
       view: function (v) {
         var key = [v.b0, v.b1, v.s, v.k, v.w, v.h].join(',');
         if (key === lastKey && !dirty) return;
@@ -231,6 +236,30 @@
         draw(canvas.getContext('2d'), data, v);
       }
     };
+  };
+
+  // Giant Vein of Gems tracking. entries: [{n, x, y, el}] from the page's list; seen: {"x,y": time} or null before
+  // the first look. The first look only records what is already there (time 0); after that a vein not yet seen
+  // is stamped with `now`. Returns {seen, changed}.
+  hl.veinSeen = function (entries, seen, now) {
+    if (!entries.length) return { seen: seen, changed: false };
+    var base = seen === null || seen === undefined, out = base ? {} : seen, changed = base;
+    entries.forEach(function (e) {
+      var k = e.x + ',' + e.y;
+      if (!(k in out)) { out[k] = base ? 0 : now; changed = true; }
+    });
+    return { seen: out, changed: changed };
+  };
+
+  // The veins to pin, by element: newest (stamped after the first look, latest wins) and furthest from 0,0.
+  hl.veinPins = function (entries, seen) {
+    var newest = {}, furthest = {};
+    entries.forEach(function (e) {
+      var t = (seen || {})[e.x + ',' + e.y] || 0, d = e.x * e.x + e.y * e.y;
+      if (t > 0 && (!newest[e.el] || t >= newest[e.el].t)) newest[e.el] = { e: e, t: t };
+      if (!furthest[e.el] || d > furthest[e.el].d) furthest[e.el] = { e: e, d: d };
+    });
+    return { newest: newest, furthest: furthest };
   };
 
   hl.pixelScale = function (map) {
