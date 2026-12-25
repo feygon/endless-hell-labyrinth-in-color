@@ -345,8 +345,15 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     try { var parsed = JSON.parse(localStorage.getItem(SEEN_KEY)); if (parsed && typeof parsed === 'object') stored = parsed; } catch (e) { stored = null; }
     var tracked = hl.veinSeen(entries, stored, Date.now());
     if (tracked.changed) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(tracked.seen)); } catch (e) { /* storage full or blocked */ } }
-    root.appendChild(element(doc, 'p', 'Press Refresh (or F5) every so often: a vein that appears since the last look shows the time it was'
-      + ' first seen, so you can take the fresh ones. "earlier" means it was there before tracking began.'));
+    var note = element(doc, 'p', 'Press Refresh (or F5) every so often: a vein that appears since the last look shows the time it'
+      + ' was first seen, so you can take the fresh ones. If several have the same time, that\u2019s likely when you first ran'
+      + ' this tool. ');
+    var patience = element(doc, 'span', 'This tool rewards a little patience.');
+    patience.style.color = '#ff6b6b';
+    note.appendChild(patience);
+    note.appendChild(element(doc, 'br'));
+    note.appendChild(doc.createTextNode('Earlier times have been around longer: more players may have used them.'));
+    root.appendChild(note);
     if (!entries.length) { root.appendChild(element(doc, 'p', 'None known.')); return; }
     var table = element(doc, 'table');
     newestVeins(giant, tracked.seen, VEINS_EACH).forEach(function (group) {
