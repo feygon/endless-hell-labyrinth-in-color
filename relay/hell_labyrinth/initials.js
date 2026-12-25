@@ -345,7 +345,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     try { var parsed = JSON.parse(localStorage.getItem(SEEN_KEY)); if (parsed && typeof parsed === 'object') stored = parsed; } catch (e) { stored = null; }
     var tracked = hl.veinSeen(entries, stored, Date.now());
     if (tracked.changed) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(tracked.seen)); } catch (e) { /* storage full or blocked */ } }
-    root.appendChild(element(doc, 'p', 'Press Re-run every so often: a vein that appears since the last look shows the time it was'
+    root.appendChild(element(doc, 'p', 'Press Refresh (or F5) every so often: a vein that appears since the last look shows the time it was'
       + ' first seen, so you can take the fresh ones. "earlier" means it was there before tracking began.'));
     if (!entries.length) { root.appendChild(element(doc, 'p', 'None known.')); return; }
     var table = element(doc, 'table');
@@ -459,7 +459,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     var go = element(doc, 'button', 'Go');
     go.onclick = function () { render(doc, root, data, parseExtras(input.value)); };
     input.onkeydown = function (event) { if (event.key === 'Enter') go.onclick(); };
-    var rerun = element(doc, 'button', 'Re-run');
+    var rerun = element(doc, 'button', 'Refresh');
     rerun.title = 'Get the labyrinth\u2019s rooms and tubs again, then redraw';
     rerun.onclick = function () {
       var extrasNow = parseExtras(input.value);
@@ -541,6 +541,18 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       doc.head.appendChild(style);
     }
     doc.body.textContent = 'Loading the labyrinth’s rooms…';
+    // The window has no page of its own, so the browser's reload would leave it blank: F5 and Ctrl+R (Cmd+R)
+    // run the report's Refresh instead.
+    if (!popup.__hlReloadKeys) {
+      popup.__hlReloadKeys = true;
+      doc.addEventListener('keydown', function (event) {
+        var key = (event.key || '').toLowerCase();
+        if (key !== 'f5' && !((event.ctrlKey || event.metaKey) && key === 'r')) return;
+        event.preventDefault();
+        var refresh = Array.prototype.filter.call(doc.querySelectorAll('button'), function (b) { return b.textContent === 'Refresh'; })[0];
+        if (refresh) refresh.click();
+      });
+    }
     return popup;
   }
 
