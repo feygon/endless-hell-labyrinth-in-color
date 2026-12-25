@@ -134,6 +134,53 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     ['Y', 'Yurt', 'ultraconcentrated patchouli oil'], ['Z', 'Ziggurat', 'blood of the damned']];
   function zoneOf(letter) { return ZONES.filter(function (z) { return z[0] === letter; })[0]; }
 
+  // Bookmarklets players can drag to their bookmarks bar (the code is in two text files beside this script).
+  function renderBookmarklets(doc, root) {
+    root.appendChild(element(doc, 'h3', 'Bookmarklets'));
+    root.appendChild(element(doc, 'p', 'Drag a link to your bookmarks bar, then click the bookmark on the labyrinth page in accessible mode.'));
+    var table = element(doc, 'table');
+    [['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element, tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open)'],
+     ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up or Again when offered, otherwise the farthest entry of the open list']]
+      .forEach(function (b) {
+        var row = element(doc, 'tr'), cell = element(doc, 'td'), link = element(doc, 'a', b[1]);
+        link.href = '#';
+        link.title = 'Drag to your bookmarks bar';
+        link.onclick = function () { return false; };   // for dragging, not clicking here
+        cell.appendChild(link);
+        row.appendChild(cell);
+        row.appendChild(element(doc, 'td', b[2]));
+        table.appendChild(row);
+        fetch(location.origin + '/hell_labyrinth/' + b[0] + '?v=' + BUILT_FOR)
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (code) { if (code.trim().indexOf('javascript:') === 0) link.href = code.trim(); });
+      });
+    root.appendChild(table);
+  }
+
+  // Every heading starts a section that folds; the ones the player closed stay closed (by heading, without its
+  // counts), so the Giant Veins of Gems can be kept out of the way.
+  var CLOSED_KEY = 'hellLabyrinth.initialsClosed';
+  function sectionKey(text) { return text.split(':')[0].replace(/\s*\(.*$/, '').trim(); }
+  function foldSections(doc, root) {
+    var closed = [];
+    try { closed = JSON.parse(localStorage.getItem(CLOSED_KEY)) || []; } catch (e) { closed = []; }
+    Array.prototype.slice.call(root.children).filter(function (el) { return el.tagName === 'H3'; }).forEach(function (h3) {
+      var details = doc.createElement('details'), summary = doc.createElement('summary'), key = sectionKey(h3.textContent);
+      details.open = closed.indexOf(key) < 0;
+      root.insertBefore(details, h3);
+      summary.appendChild(h3);
+      details.appendChild(summary);
+      while (details.nextSibling && details.nextSibling.tagName !== 'H3') details.appendChild(details.nextSibling);
+      details.addEventListener('toggle', function () {
+        var now = [];
+        try { now = JSON.parse(localStorage.getItem(CLOSED_KEY)) || []; } catch (e) { now = []; }
+        now = now.filter(function (k) { return k !== key; });
+        if (!details.open) now.push(key);
+        try { localStorage.setItem(CLOSED_KEY, JSON.stringify(now)); } catch (e) { /* storage full or blocked */ }
+      });
+    });
+  }
+
   // The table of the 26 kinds of room and their items, with how to look one up in the "More letters" box.
   function renderZones(doc, root) {
     root.appendChild(element(doc, 'h3', 'Items by kind of room'));
@@ -454,6 +501,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     });
     if (settings.unusual) renderUnusual(doc, root, data);
     renderZones(doc, root);
+    renderBookmarklets(doc, root);
+    foldSections(doc, root);
   }
 
   function parseExtras(text) { return splitSets(text).kept; }
@@ -462,7 +511,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   // The report's look, for everything inside scope (a CSS selector).
   function css(scope) {
     return scope + ' { background: #1a1a1a; color: #dcdcdc; font: 13px monospace; }'
-      + ' ' + scope + ' h3 { margin: 16px 0 4px; font-size: 14px; }'
+      + ' ' + scope + ' h3 { margin: 16px 0 4px; font-size: 14px; display: inline; }'
+      + ' ' + scope + ' summary { cursor: pointer; margin-top: 12px; }'
       + ' ' + scope + ' table { border-collapse: collapse; }'
       + ' ' + scope + ' td { padding: 1px 10px 1px 0; }'
       + ' ' + scope + ' td.num { text-align: right; white-space: pre; }'
