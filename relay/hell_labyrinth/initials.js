@@ -137,15 +137,18 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   // Bookmarklets players can drag to their bookmarks bar (the code is in two text files beside this script).
   function renderBookmarklets(doc, root) {
     root.appendChild(element(doc, 'h3', 'Bookmarklets'));
-    root.appendChild(element(doc, 'p', 'Drag a link to your bookmarks bar, then click the bookmark on the labyrinth page in accessible mode.'));
+    root.appendChild(element(doc, 'p', 'Here are a few useful bookmarklets I\u2019ve been using to mine. To use them, right-click (or long-press)'
+      + ' and copy link address, then create a new bookmark, copy this into the URL, and set the name to Sort & Color or Execute.'));
+    root.appendChild(element(doc, 'p', 'Then, open a Pile of <element> gems, and hit Sort & Color to sort & color them, then Execute to'
+      + ' autoMAGICally open the top link, then Execute again to pick it up and come back to the list.'));
     var table = element(doc, 'table');
     [['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element, tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open)'],
      ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up or Again when offered, otherwise the farthest entry of the open list']]
       .forEach(function (b) {
         var row = element(doc, 'tr'), cell = element(doc, 'td'), link = element(doc, 'a', b[1]);
         link.href = '#';
-        link.title = 'Drag to your bookmarks bar';
-        link.onclick = function () { return false; };   // for dragging, not clicking here
+        link.title = 'Right-click (or long-press) and copy link address';
+        link.onclick = function () { return false; };   // for copying, not clicking here
         cell.appendChild(link);
         row.appendChild(cell);
         row.appendChild(element(doc, 'td', b[2]));
