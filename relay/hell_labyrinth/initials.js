@@ -161,14 +161,18 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   // Calls then(data) with the rooms and tubs (see roomsIn), or then(null) after a minute. A fresh hidden
   // copy of the page builds the list each time: a page's own list keeps points of interest already used.
   // A copy that opens in accessible mode gives its list straight away; one that opens on the map switches.
-  function loadRooms(then) {
-    var frame = document.createElement('iframe');
+  // The copy goes in host, the window the report is shown in (the popup, or the map page): a window
+  // behind the popup counts as hidden to the browser, which slows or stops the copy's map from loading.
+  function loadRooms(then, host) {
+    var hostWin = host || window;
+    var frame = hostWin.document.createElement('iframe');
     frame.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; border: 0;';
     frame.setAttribute('data-hell-labyrinth-harvest', '1');
-    frame.src = '/crimbo26.php' + HARVEST;
-    document.body.appendChild(frame);
+    frame.src = location.origin + '/crimbo26.php' + HARVEST;
+    hostWin.document.body.appendChild(frame);
     var stage = 0, tries = 0, list = null;
     var wait = setInterval(function () {
+      if (hostWin.closed) { clearInterval(wait); then(null); return; }
       var win = frame.contentWindow, toggle = win && win.document.getElementById('acctoggle');
       if (stage === 0 && (list = roomsIn(win))) {
         stage = 2; // already in accessible mode (the remembered mode): the list is there, no switching
@@ -278,7 +282,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   function render(doc, root, data, extras) {
     root.textContent = '';
     if (!data) {
-      root.appendChild(element(doc, 'p', 'Could not get the room list: the labyrinth map did not load.'));
+      root.appendChild(element(doc, 'p', 'Could not get the room list: the labyrinth map did not load in time.'
+        + ' Try the Initials link (next to Accessible Mode) again.'));
       return;
     }
     var list = data.rooms;
@@ -296,7 +301,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     rerun.onclick = function () {
       var extrasNow = parseExtras(input.value);
       root.textContent = 'Loading the labyrinth\u2019s rooms\u2026';
-      loadRooms(function (fresh) { render(doc, root, fresh, extrasNow); });
+      loadRooms(function (fresh) { render(doc, root, fresh, extrasNow); }, doc.defaultView);
     };
     form.appendChild(input);
     form.appendChild(go);
@@ -399,7 +404,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     loadRooms(function (list) {
       if (popup) showInPopup(popup, list);
       else showPanel(list);
-    });
+    }, popup || window);
   }
 
   // After a login: once this page's map has loaded, gets the rooms, then tries a popup, else a panel.
@@ -409,7 +414,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       if (mapLoaded(window) || ++tries > 60) {
         clearInterval(wait);
         loadRooms(function (list) {
-          if (!list) return;
+          if (!list) { showPanel(null); return; }   // say so, with the link to try again, rather than nothing
           var popup = openPopup();
           if (popup) showInPopup(popup, list);
           else showPanel(list);
