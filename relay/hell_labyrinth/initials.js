@@ -155,6 +155,14 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
           .then(function (code) { if (code.trim().indexOf('javascript:') === 0) link.href = code.trim(); });
       });
     root.appendChild(table);
+    var check = element(doc, 'p', 'To read what a bookmarklet does before you add it, paste its code into ');
+    var inspector = element(doc, 'a', 'bookmarklet.io/inspector');
+    inspector.href = 'https://bookmarklet.io/inspector';
+    inspector.target = '_blank';
+    inspector.rel = 'noopener noreferrer';
+    check.appendChild(inspector);
+    check.appendChild(doc.createTextNode(' (it shows the code without running it and flags what it touches).'));
+    root.appendChild(check);
   }
 
   // Every heading starts a section that folds; the ones the player closed stay closed (by heading, without its
