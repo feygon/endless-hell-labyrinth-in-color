@@ -3,7 +3,7 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.4.4";
+string HL_VERSION = "1.4.5";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
@@ -44,6 +44,7 @@ boolean hl_three_different_letters(string set) {
 string hl_letters_from_name(string name) {
 	string out = "";
 	string upper = to_upper_case(name);
+	if (length(upper) == 0) return out;   // a from-to loop runs backwards when the end is below the start
 	for i from 0 to length(upper) - 1 {
 		string c = substring(upper, i, i + 1);
 		if (length(out) < 3 && create_matcher("[A-Z]", c).find() && !contains_text(out, c)) out += c;

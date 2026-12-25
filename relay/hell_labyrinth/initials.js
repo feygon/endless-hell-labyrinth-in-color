@@ -2,13 +2,14 @@
 // three words have a set of initials in any order: the player's own (the first three different letters of their
 // name, worked out by the relay override) and any extra sets from the settings. Each room shows its element,
 // position (aligned on the comma) and distance from 0,0; a * left of the position marks the farthest of each set.
-// It can also list the farthest tub of each type and the farthest Meat Mound, and the unusual finds.
+// It lists the newest Giant Veins of Gems first (5 of each element, with when each was first seen), and can also
+// list the farthest tub of each type and the unusual finds.
 // The rooms come from the page's accessible-mode list (c26acc().fight). A hidden copy of the page
 // (#initials-harvest) switches itself to accessible mode, gives up its list, and switches back; the parent stops
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.4.4';
+var BUILT_FOR = '1.4.5';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -19,11 +20,20 @@ function initialsOf(name) {
 function sortedLetters(text) { return text.split('').sort().join(''); }
 
 // The rooms whose initials are the letters in any order, with element, position and distance; sorted by
-// initials, then name, then distance.
+// initials, then name, then distance. A zone set wants its letter after the hyphen as the third initial (the
+// room's kind, which sets its item): "AB-Z" with A and B in either order as the other two, "ABC-Z" with any two
+// different letters of A, B and C.
 function matches(list, letters) {
+  var zoned = /^([A-Z]{2,3})-([A-Z])$/.exec(letters);
   var key = sortedLetters(letters);
+  function wanted(initials) {
+    if (!zoned) return sortedLetters(initials) === key;
+    if (initials.length !== 3 || initials.charAt(2) !== zoned[2] || initials.charAt(0) === initials.charAt(1)) return false;
+    if (zoned[1].length === 2) return sortedLetters(initials.slice(0, 2)) === sortedLetters(zoned[1]);
+    return zoned[1].indexOf(initials.charAt(0)) >= 0 && zoned[1].indexOf(initials.charAt(1)) >= 0;
+  }
   return list
-    .filter(function (room) { return sortedLetters(initialsOf(room.n)) === key; })
+    .filter(function (room) { return wanted(initialsOf(room.n)); })
     .map(function (room) {
       var xy = room.xy.split(',').map(Number);
       return { initials: initialsOf(room.n), name: room.n, element: window.hl.elementOf(room.n),
@@ -37,12 +47,22 @@ function matches(list, letters) {
 }
 
 // Letter sets typed in the report: only sets of three different letters can match a room (a room's three words
-// never share a first letter), so others are refused rather than shown as empty lists.
+// never share a first letter), so others are refused rather than shown as empty lists. Zone sets ("ABC-Z": three
+// letters, a hyphen and a zone letter; or "AB-Z") are kept as typed: one set, one list.
 function splitSets(text) {
   var kept = [], refused = [];
-  String(text).toUpperCase().split(/[^A-Z]+/).filter(function (set) { return set.length > 0; }).forEach(function (set) {
-    var different = set.length === 3 && set[0] !== set[1] && set[0] !== set[2] && set[1] !== set[2];
-    (different ? kept : refused).push(set);
+  function different(letters) {
+    return letters.split('').every(function (ch, i) { return letters.indexOf(ch) === i; });
+  }
+  String(text).toUpperCase().split(/[^A-Z-]+/).filter(function (set) { return set.length > 0; }).forEach(function (set) {
+    var three = /^([A-Z]{3})-([A-Z])$/.exec(set), two = /^([A-Z]{2})-([A-Z])$/.exec(set);
+    if ((three && different(three[1] + three[2])) || (two && different(two[1] + two[2]))) {
+      kept.push(set);
+    } else if (/^[A-Z]{3}$/.test(set) && different(set)) {
+      kept.push(set);
+    } else {
+      refused.push(set);
+    }
   });
   return { kept: kept, refused: refused };
 }
@@ -65,7 +85,26 @@ function unusualSummary(list) {
   return parts.join(', ');
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary };
+// The Giant Veins of Gems by element, in VEIN_ORDER: per element, the `per` latest by first-seen time (seen:
+// {"x,y": time}; 0 = there before tracking began, listed after the stamped ones), ties by distance from 0,0.
+var VEIN_ORDER = ['Default', 'Cold', 'Hot', 'Sleaze', 'Spooky', 'Stench'];
+function newestVeins(list, seen, per) {
+  var groups = VEIN_ORDER.map(function (el) { return { element: el, veins: [] }; });
+  (list || []).forEach(function (room) {
+    var xy = String(room.xy).split(',').map(Number);
+    if (xy.length !== 2 || !isFinite(xy[0]) || !isFinite(xy[1])) return;
+    var group = groups[VEIN_ORDER.indexOf(window.hl.elementOf(room.n) || 'Default')];
+    if (!group) return;
+    group.veins.push({ n: room.n, x: xy[0], y: xy[1], t: (seen || {})[xy[0] + ',' + xy[1]] || 0, d: xy[0] * xy[0] + xy[1] * xy[1] });
+  });
+  groups.forEach(function (group) {
+    group.veins.sort(function (a, b) { return (b.t - a.t) || (b.d - a.d); });
+    group.veins = group.veins.slice(0, per);
+  });
+  return groups;
+}
+
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -80,8 +119,97 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     ['Spooky Tub', 'Waters of Styx', 'Sleaze, Cold'],
     ['Stench Tub', 'Waters of Pyriphlegethon', 'Hot, Spooky']
   ];
-  // The places whose farthest one is listed: the tubs, then the Meat Mound.
-  var FARTHEST = TUBS.concat([['Meat Mound', 'Meat', '']]);
+  // The places whose farthest one is listed: the tubs.
+  var FARTHEST = TUBS;
+  var GIANT = 'Giant Vein of Gems', SEEN_KEY = 'hellLabyrinth.veinSeen', VEINS_EACH = 5;
+  // The item each kind of room gives, by the first letter of the room's third word (its kind).
+  var ZONES = [['A', 'Abattoir', 'Hell nostril', 'Abattoirs'], ['B', 'Bordello', 'sinful perfume', 'Bordellos'], ['C', 'Casino', 'abandoned beer', 'Casinos'],
+    ['D', 'Dungeon', 'rickety shackles', 'Dungeons'], ['E', 'Edifice', 'desk flask', 'Edifices'], ['F', 'Fortress', 'model fortress', 'Fortresses'],
+    ['G', 'Gazebo', 'charred bunting', 'Gazebos'], ['H', 'Henge', 'stophenge', 'Henges'], ['I', 'Igloo', 'ice cube from Hell', 'Igloos'],
+    ['J', 'Jail', 'delousing powder', 'Jails'], ['K', 'Kiosk', 'Hell newspaper', 'Kiosks'], ['L', 'Library', 'pamphlet of banishing', 'Libraries'],
+    ['M', 'Museum', 'old infernal key', 'Museums'], ['N', 'Nursery', 'accursed fruit', 'Nurseries'], ['O', 'Orphanage', 'unused birthday cupcake', 'Orphanages'],
+    ['P', 'Prison', 'warm toilet hooch', 'Prisons'], ['Q', 'Quarry', 'infernal chisel', 'Quarries'], ['R', 'Restaurant', 'tortured egg', 'Restaurants'],
+    ['S', 'Spire', 'infernal lightning rod', 'Spires'], ['T', 'Theater', 'slightly-burned popcorn', 'Theaters'], ['U', 'Undercroft', 'twice-burned ashes', 'Undercrofts'],
+    ['V', 'Vault', 'old infernal lockbox', 'Vaults'], ['W', 'Windmill', 'accursed flour', 'Windmills'], ['X', 'Xylophone-Store', 'infernal xylophone mallet', 'Xylophone-Stores'],
+    ['Y', 'Yurt', 'ultraconcentrated patchouli oil', 'Yurts'], ['Z', 'Ziggurat', 'blood of the damned', 'Ziggurats']];
+  function zoneOf(letter) { return ZONES.filter(function (z) { return z[0] === letter; })[0]; }
+
+  // Bookmarklets players can drag to their bookmarks bar (the code is in two text files beside this script).
+  function renderBookmarklets(doc, root) {
+    root.appendChild(element(doc, 'h3', 'Bookmarklets'));
+    root.appendChild(element(doc, 'p', 'Here are a few useful bookmarklets I\u2019ve been using to mine. To use them, right-click (or long-press)'
+      + ' and copy link address, then create a new bookmark, copy this into the URL, and set the name to Sort & Color or Execute.'));
+    root.appendChild(element(doc, 'p', 'Then, open a Pile of <element> gems, and hit Sort & Color to sort & color them, then Execute to'
+      + ' autoMAGICally open the top link, then Execute again to pick it up and come back to the list.'));
+    var table = element(doc, 'table');
+    [['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element, tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open)'],
+     ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up or Again when offered, otherwise the farthest entry of the open list']]
+      .forEach(function (b) {
+        var row = element(doc, 'tr'), cell = element(doc, 'td'), link = element(doc, 'a', b[1]);
+        link.href = '#';
+        link.title = 'Right-click (or long-press) and copy link address';
+        link.onclick = function () { return false; };   // for copying, not clicking here
+        cell.appendChild(link);
+        row.appendChild(cell);
+        row.appendChild(element(doc, 'td', b[2]));
+        table.appendChild(row);
+        fetch(location.origin + '/hell_labyrinth/' + b[0] + '?v=' + BUILT_FOR)
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (code) { if (code.trim().indexOf('javascript:') === 0) link.href = code.trim(); });
+      });
+    root.appendChild(table);
+    var check = element(doc, 'p', 'To read what a bookmarklet does before you add it, paste its code into ');
+    var inspector = element(doc, 'a', 'bookmarklet.io/inspector');
+    inspector.href = 'https://bookmarklet.io/inspector';
+    inspector.target = '_blank';
+    inspector.rel = 'noopener noreferrer';
+    check.appendChild(inspector);
+    check.appendChild(doc.createTextNode(' (it shows the code without running it and flags what it touches).'));
+    root.appendChild(check);
+  }
+
+  // Every heading starts a section that folds; the ones the player closed stay closed (by heading, without its
+  // counts), so the Giant Veins of Gems can be kept out of the way.
+  var CLOSED_KEY = 'hellLabyrinth.initialsClosed';
+  function sectionKey(text) { return text.split(':')[0].replace(/\s*\(.*$/, '').trim(); }
+  function foldSections(doc, root) {
+    var closed = [];
+    try { closed = JSON.parse(localStorage.getItem(CLOSED_KEY)) || []; } catch (e) { closed = []; }
+    Array.prototype.slice.call(root.children).filter(function (el) { return el.tagName === 'H3'; }).forEach(function (h3) {
+      var details = doc.createElement('details'), summary = doc.createElement('summary'), key = sectionKey(h3.textContent);
+      details.open = closed.indexOf(key) < 0;
+      root.insertBefore(details, h3);
+      summary.appendChild(h3);
+      details.appendChild(summary);
+      while (details.nextSibling && details.nextSibling.tagName !== 'H3') details.appendChild(details.nextSibling);
+      details.addEventListener('toggle', function () {
+        var now = [];
+        try { now = JSON.parse(localStorage.getItem(CLOSED_KEY)) || []; } catch (e) { now = []; }
+        now = now.filter(function (k) { return k !== key; });
+        if (!details.open) now.push(key);
+        try { localStorage.setItem(CLOSED_KEY, JSON.stringify(now)); } catch (e) { /* storage full or blocked */ }
+      });
+    });
+  }
+
+  // The table of the 26 kinds of room and their items, with how to look one up in the "More letters" box.
+  function renderZones(doc, root) {
+    root.appendChild(element(doc, 'h3', 'Items by kind of room'));
+    var mine = settings.letters || 'ALT';
+    root.appendChild(element(doc, 'p', 'Each kind of room (the third word of its name) gives one item. To find rooms of a kind,'
+      + ' type your three letters, a hyphen and the kind\u2019s letter in "More letters" above: ' + mine + '-O lists the'
+      + ' Orphanages (unused birthday cupcake) whose other two words start with two of ' + dotted(mine) + ' ('
+      + mine[0] + mine[1] + 'O, ' + mine[0] + mine[2] + 'O and ' + mine[1] + mine[2] + 'O), in one list.'));
+    var table = element(doc, 'table');
+    ZONES.forEach(function (z) {
+      var row = element(doc, 'tr');
+      row.appendChild(element(doc, 'td', z[0]));
+      row.appendChild(element(doc, 'td', z[1]));
+      row.appendChild(element(doc, 'td', z[2]));
+      table.appendChild(row);
+    });
+    root.appendChild(table);
+  }
 
   // Point-of-interest categories that are normal; anything else is listed as unusual.
   var KNOWN_POI = ['Accursed Oven', 'Cardboard Box', 'Cold Tub', 'Damned Elf', 'Doorways', 'Gem Vein',
@@ -138,6 +266,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     FARTHEST.forEach(function (tub) {
       out.tubs[tub[0]] = ((acc.poi && acc.poi[tub[0]]) || []).map(function (spot) { return { n: spot.n, xy: spot.xy }; });
     });
+    out.giant = ((acc.poi && acc.poi[GIANT]) || []).map(function (spot) { return { n: spot.n, xy: spot.xy }; });
     out.unusual = unusualIn(acc, win);
     out.counted = countOf(acc.poi) + ' points of interest, ' + countOf(acc.fight) + ' rooms to fight, '
       + countOf(acc.dig) + ' places to dig';
@@ -161,14 +290,18 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   // Calls then(data) with the rooms and tubs (see roomsIn), or then(null) after a minute. A fresh hidden
   // copy of the page builds the list each time: a page's own list keeps points of interest already used.
   // A copy that opens in accessible mode gives its list straight away; one that opens on the map switches.
-  function loadRooms(then) {
-    var frame = document.createElement('iframe');
+  // The copy goes in host, the window the report is shown in (the popup, or the map page): a window
+  // behind the popup counts as hidden to the browser, which slows or stops the copy's map from loading.
+  function loadRooms(then, host) {
+    var hostWin = host || window;
+    var frame = hostWin.document.createElement('iframe');
     frame.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; border: 0;';
     frame.setAttribute('data-hell-labyrinth-harvest', '1');
-    frame.src = '/crimbo26.php' + HARVEST;
-    document.body.appendChild(frame);
+    frame.src = location.origin + '/crimbo26.php' + HARVEST;
+    hostWin.document.body.appendChild(frame);
     var stage = 0, tries = 0, list = null;
     var wait = setInterval(function () {
+      if (hostWin.closed) { clearInterval(wait); then(null); return; }
       var win = frame.contentWindow, toggle = win && win.document.getElementById('acctoggle');
       if (stage === 0 && (list = roomsIn(win))) {
         stage = 2; // already in accessible mode (the remembered mode): the list is there, no switching
@@ -202,10 +335,53 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     return node;
   }
 
-  // A table of the farthest tub of each type and the farthest Meat Mound: type, what it gives, room,
-  // position, distance.
+  // The newest Giant Veins of Gems, VEINS_EACH of each element, with when this browser first saw each. Seeing
+  // the report's list counts as a look (stamps are shared with the map's own vein pins, colors.js).
+  function renderVeins(doc, root, giant) {
+    root.appendChild(element(doc, 'h3', 'Newest Giant Veins of Gems'));
+    var entries = [];
+    (giant || []).forEach(function (room) {
+      var xy = String(room.xy).split(',').map(Number);
+      if (xy.length === 2 && isFinite(xy[0]) && isFinite(xy[1])) entries.push({ x: xy[0], y: xy[1] });
+    });
+    var stored = null;
+    try { var parsed = JSON.parse(localStorage.getItem(SEEN_KEY)); if (parsed && typeof parsed === 'object') stored = parsed; } catch (e) { stored = null; }
+    var tracked = hl.veinSeen(entries, stored, Date.now());
+    if (tracked.changed) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(tracked.seen)); } catch (e) { /* storage full or blocked */ } }
+    var note = element(doc, 'p', 'Press Refresh (or F5) every so often: a vein that appears since the last look shows the time it'
+      + ' was first seen, so you can take the fresh ones. If several have the same time, that\u2019s likely when you first ran'
+      + ' this tool. ');
+    var patience = element(doc, 'span', 'This tool rewards a little patience.');
+    patience.style.color = '#ff6b6b';
+    note.appendChild(patience);
+    note.appendChild(element(doc, 'br'));
+    note.appendChild(doc.createTextNode('Earlier times have been around longer: more players may have used them.'));
+    root.appendChild(note);
+    if (!entries.length) { root.appendChild(element(doc, 'p', 'None known.')); return; }
+    var table = element(doc, 'table');
+    newestVeins(giant, tracked.seen, VEINS_EACH).forEach(function (group) {
+      group.veins.forEach(function (vein, i) {
+        var row = element(doc, 'tr');
+        var kind = element(doc, 'td', i === 0 ? group.element : '');
+        if (hl.ELEMENT_COLORS[group.element]) kind.style.color = hl.ELEMENT_COLORS[group.element];
+        row.appendChild(kind);
+        row.appendChild(element(doc, 'td', vein.n));
+        var where = element(doc, 'td');
+        where.className = 'num';
+        where.appendChild(centreLink(doc, vein.x, vein.y, vein.x + ', ' + vein.y));
+        row.appendChild(where);
+        var when = element(doc, 'td', vein.t > 0 ? hl.timeStamp(vein.t) : 'earlier');
+        when.className = 'num';
+        row.appendChild(when);
+        table.appendChild(row);
+      });
+    });
+    root.appendChild(table);
+  }
+
+  // A table of the farthest tub of each type: type (without "Tub"), its effect, room, position, distance.
   function renderTubs(doc, root, tubs) {
-    root.appendChild(element(doc, 'h3', 'Farthest tubs and Meat Mound'));
+    root.appendChild(element(doc, 'h3', 'Farthest tubs'));
     var table = element(doc, 'table');
     FARTHEST.forEach(function (tub) {
       var best = null;
@@ -215,8 +391,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       });
       if (best) best.distance = Math.sqrt(best.squared);   // compared squared; one root for the winner
       var row = element(doc, 'tr');
-      row.appendChild(element(doc, 'td', tub[0]));
-      row.appendChild(element(doc, 'td', tub[1] + (tub[2] ? ' (' + tub[2] + ')' : '')));
+      row.appendChild(element(doc, 'td', tub[0].replace(/ Tub$/, '')));
+      row.appendChild(element(doc, 'td', tub[1]));
       if (!best) {
         row.appendChild(element(doc, 'td', 'none known'));
       } else {
@@ -278,25 +454,27 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   function render(doc, root, data, extras) {
     root.textContent = '';
     if (!data) {
-      root.appendChild(element(doc, 'p', 'Could not get the room list: the labyrinth map did not load.'));
+      root.appendChild(element(doc, 'p', 'Could not get the room list: the labyrinth map did not load in time.'
+        + ' Try the Initials link (next to Accessible Mode) again.'));
       return;
     }
     var list = data.rooms;
 
     var form = element(doc, 'p');
-    form.appendChild(doc.createTextNode('More letters (e.g. ROM XYZ): '));
+    form.appendChild(doc.createTextNode('More letters (e.g. ABC XYZ, or ABC-X for a kind of room):'));
+    form.appendChild(element(doc, 'br'));
     var input = element(doc, 'input');
     input.value = extras.join(' ');
     input.size = 30;
     var go = element(doc, 'button', 'Go');
     go.onclick = function () { render(doc, root, data, parseExtras(input.value)); };
     input.onkeydown = function (event) { if (event.key === 'Enter') go.onclick(); };
-    var rerun = element(doc, 'button', 'Re-run');
+    var rerun = element(doc, 'button', 'Refresh');
     rerun.title = 'Get the labyrinth\u2019s rooms and tubs again, then redraw';
     rerun.onclick = function () {
       var extrasNow = parseExtras(input.value);
       root.textContent = 'Loading the labyrinth\u2019s rooms\u2026';
-      loadRooms(function (fresh) { render(doc, root, fresh, extrasNow); });
+      loadRooms(function (fresh) { render(doc, root, fresh, extrasNow); }, doc.defaultView);
     };
     form.appendChild(input);
     form.appendChild(go);
@@ -304,14 +482,24 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     form.appendChild(rerun);
     form.appendChild(element(doc, 'span', '  ' + list.length + ' rooms, ' + new Date().toLocaleTimeString()));
     var refused = splitSets(input.value).refused;
-    if (refused.length) form.appendChild(element(doc, 'div', 'Not used (each set needs three different letters): ' + refused.join(' ')));
+    if (refused.length) form.appendChild(element(doc, 'div', 'Not used (each set needs three different letters, or three letters, a hyphen and a kind letter, e.g. ALT-O): ' + refused.join(' ')));
     root.appendChild(form);
+    renderVeins(doc, root, data.giant);
     if (settings.farthest) renderTubs(doc, root, data.tubs);
 
     var own = settings.letters ? [[settings.letters, 'your name']] : [];
     own.concat(settings.extra.concat(extras).map(function (letters) { return [letters, '']; })).forEach(function (set) {
       var hits = matches(list, set[0]);
-      root.appendChild(element(doc, 'h3', dotted(set[0]) + (set[1] ? ' (' + set[1] + ')' : '') + ': ' + hits.length));
+      var zoned = /^([A-Z]{2,3})-([A-Z])$/.exec(set[0]), zone = zoned && zoneOf(zoned[2]);
+      var label;
+      if (zoned) {
+        var kinds = zone ? zone[3] : zoned[2] + ' rooms';
+        var whose = zoned[1] === settings.letters ? 'your name' : dotted(zoned[1]);
+        label = kinds + ' - ' + dotted(zoned[1]) + ' (' + kinds + ' + ' + whose + ')';
+      } else {
+        label = dotted(set[0]) + (set[1] ? ' (' + set[1] + ')' : '');
+      }
+      root.appendChild(element(doc, 'h3', label + ': ' + hits.length));
       if (!hits.length) return;
       var farthest = Math.max.apply(null, hits.map(function (hit) { return hit.distance; }));
       var xWidth = Math.max.apply(null, hits.map(function (hit) { return String(hit.x).length; }));
@@ -337,6 +525,9 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       root.appendChild(table);
     });
     if (settings.unusual) renderUnusual(doc, root, data);
+    renderZones(doc, root);
+    renderBookmarklets(doc, root);
+    foldSections(doc, root);
   }
 
   function parseExtras(text) { return splitSets(text).kept; }
@@ -345,7 +536,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   // The report's look, for everything inside scope (a CSS selector).
   function css(scope) {
     return scope + ' { background: #1a1a1a; color: #dcdcdc; font: 13px monospace; }'
-      + ' ' + scope + ' h3 { margin: 16px 0 4px; font-size: 14px; }'
+      + ' ' + scope + ' h3 { margin: 16px 0 4px; font-size: 14px; display: inline; }'
+      + ' ' + scope + ' summary { cursor: pointer; margin-top: 12px; }'
       + ' ' + scope + ' table { border-collapse: collapse; }'
       + ' ' + scope + ' td { padding: 1px 10px 1px 0; }'
       + ' ' + scope + ' td.num { text-align: right; white-space: pre; }'
@@ -365,6 +557,18 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       doc.head.appendChild(style);
     }
     doc.body.textContent = 'Loading the labyrinth’s rooms…';
+    // The window has no page of its own, so the browser's reload would leave it blank: F5 and Ctrl+R (Cmd+R)
+    // run the report's Refresh instead.
+    if (!popup.__hlReloadKeys) {
+      popup.__hlReloadKeys = true;
+      doc.addEventListener('keydown', function (event) {
+        var key = (event.key || '').toLowerCase();
+        if (key !== 'f5' && !((event.ctrlKey || event.metaKey) && key === 'r')) return;
+        event.preventDefault();
+        var refresh = Array.prototype.filter.call(doc.querySelectorAll('button'), function (b) { return b.textContent === 'Refresh'; })[0];
+        if (refresh) refresh.click();
+      });
+    }
     return popup;
   }
 
@@ -399,7 +603,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     loadRooms(function (list) {
       if (popup) showInPopup(popup, list);
       else showPanel(list);
-    });
+    }, popup || window);
   }
 
   // After a login: once this page's map has loaded, gets the rooms, then tries a popup, else a panel.
@@ -409,7 +613,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       if (mapLoaded(window) || ++tries > 60) {
         clearInterval(wait);
         loadRooms(function (list) {
-          if (!list) return;
+          if (!list) { showPanel(null); return; }   // say so, with the link to try again, rather than nothing
           var popup = openPopup();
           if (popup) showInPopup(popup, list);
           else showPanel(list);
