@@ -20,14 +20,17 @@ function initialsOf(name) {
 function sortedLetters(text) { return text.split('').sort().join(''); }
 
 // The rooms whose initials are the letters in any order, with element, position and distance; sorted by
-// initials, then name, then distance. A zone set "AB-Z" wants Z as the third initial (the room's kind, which
-// sets its item) and A and B in either order as the other two.
+// initials, then name, then distance. A zone set wants its letter after the hyphen as the third initial (the
+// room's kind, which sets its item): "AB-Z" with A and B in either order as the other two, "ABC-Z" with any two
+// different letters of A, B and C.
 function matches(list, letters) {
-  var zoned = /^([A-Z]{2})-([A-Z])$/.exec(letters);
-  var key = zoned ? sortedLetters(zoned[1]) : sortedLetters(letters);
+  var zoned = /^([A-Z]{2,3})-([A-Z])$/.exec(letters);
+  var key = sortedLetters(letters);
   function wanted(initials) {
     if (!zoned) return sortedLetters(initials) === key;
-    return initials.length === 3 && initials.charAt(2) === zoned[2] && sortedLetters(initials.slice(0, 2)) === key;
+    if (initials.length !== 3 || initials.charAt(2) !== zoned[2] || initials.charAt(0) === initials.charAt(1)) return false;
+    if (zoned[1].length === 2) return sortedLetters(initials.slice(0, 2)) === sortedLetters(zoned[1]);
+    return zoned[1].indexOf(initials.charAt(0)) >= 0 && zoned[1].indexOf(initials.charAt(1)) >= 0;
   }
   return list
     .filter(function (room) { return wanted(initialsOf(room.n)); })
@@ -44,8 +47,8 @@ function matches(list, letters) {
 }
 
 // Letter sets typed in the report: only sets of three different letters can match a room (a room's three words
-// never share a first letter), so others are refused rather than shown as empty lists. "ABC-Z" (three letters, a
-// hyphen and a zone letter) becomes the zone sets AB-Z, AC-Z and BC-Z; "AB-Z" is kept as it is.
+// never share a first letter), so others are refused rather than shown as empty lists. Zone sets ("ABC-Z": three
+// letters, a hyphen and a zone letter; or "AB-Z") are kept as typed: one set, one list.
 function splitSets(text) {
   var kept = [], refused = [];
   function different(letters) {
@@ -53,10 +56,7 @@ function splitSets(text) {
   }
   String(text).toUpperCase().split(/[^A-Z-]+/).filter(function (set) { return set.length > 0; }).forEach(function (set) {
     var three = /^([A-Z]{3})-([A-Z])$/.exec(set), two = /^([A-Z]{2})-([A-Z])$/.exec(set);
-    if (three && different(three[1] + three[2])) {
-      var l = three[1];
-      [l[0] + l[1], l[0] + l[2], l[1] + l[2]].forEach(function (pair) { kept.push(pair + '-' + three[2]); });
-    } else if (two && different(two[1] + two[2])) {
+    if ((three && different(three[1] + three[2])) || (two && different(two[1] + two[2]))) {
       kept.push(set);
     } else if (/^[A-Z]{3}$/.test(set) && different(set)) {
       kept.push(set);
@@ -123,15 +123,15 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   var FARTHEST = TUBS;
   var GIANT = 'Giant Vein of Gems', SEEN_KEY = 'hellLabyrinth.veinSeen', VEINS_EACH = 5;
   // The item each kind of room gives, by the first letter of the room's third word (its kind).
-  var ZONES = [['A', 'Abattoir', 'Hell nostril'], ['B', 'Bordello', 'sinful perfume'], ['C', 'Casino', 'abandoned beer'],
-    ['D', 'Dungeon', 'rickety shackles'], ['E', 'Edifice', 'desk flask'], ['F', 'Fortress', 'model fortress'],
-    ['G', 'Gazebo', 'charred bunting'], ['H', 'Henge', 'stophenge'], ['I', 'Igloo', 'ice cube from Hell'],
-    ['J', 'Jail', 'delousing powder'], ['K', 'Kiosk', 'Hell newspaper'], ['L', 'Library', 'pamphlet of banishing'],
-    ['M', 'Museum', 'old infernal key'], ['N', 'Nursery', 'accursed fruit'], ['O', 'Orphanage', 'unused birthday cupcake'],
-    ['P', 'Prison', 'warm toilet hooch'], ['Q', 'Quarry', 'infernal chisel'], ['R', 'Restaurant', 'tortured egg'],
-    ['S', 'Spire', 'infernal lightning rod'], ['T', 'Theater', 'slightly-burned popcorn'], ['U', 'Undercroft', 'twice-burned ashes'],
-    ['V', 'Vault', 'old infernal lockbox'], ['W', 'Windmill', 'accursed flour'], ['X', 'Xylophone-Store', 'infernal xylophone mallet'],
-    ['Y', 'Yurt', 'ultraconcentrated patchouli oil'], ['Z', 'Ziggurat', 'blood of the damned']];
+  var ZONES = [['A', 'Abattoir', 'Hell nostril', 'Abattoirs'], ['B', 'Bordello', 'sinful perfume', 'Bordellos'], ['C', 'Casino', 'abandoned beer', 'Casinos'],
+    ['D', 'Dungeon', 'rickety shackles', 'Dungeons'], ['E', 'Edifice', 'desk flask', 'Edifices'], ['F', 'Fortress', 'model fortress', 'Fortresses'],
+    ['G', 'Gazebo', 'charred bunting', 'Gazebos'], ['H', 'Henge', 'stophenge', 'Henges'], ['I', 'Igloo', 'ice cube from Hell', 'Igloos'],
+    ['J', 'Jail', 'delousing powder', 'Jails'], ['K', 'Kiosk', 'Hell newspaper', 'Kiosks'], ['L', 'Library', 'pamphlet of banishing', 'Libraries'],
+    ['M', 'Museum', 'old infernal key', 'Museums'], ['N', 'Nursery', 'accursed fruit', 'Nurseries'], ['O', 'Orphanage', 'unused birthday cupcake', 'Orphanages'],
+    ['P', 'Prison', 'warm toilet hooch', 'Prisons'], ['Q', 'Quarry', 'infernal chisel', 'Quarries'], ['R', 'Restaurant', 'tortured egg', 'Restaurants'],
+    ['S', 'Spire', 'infernal lightning rod', 'Spires'], ['T', 'Theater', 'slightly-burned popcorn', 'Theaters'], ['U', 'Undercroft', 'twice-burned ashes', 'Undercrofts'],
+    ['V', 'Vault', 'old infernal lockbox', 'Vaults'], ['W', 'Windmill', 'accursed flour', 'Windmills'], ['X', 'Xylophone-Store', 'infernal xylophone mallet', 'Xylophone-Stores'],
+    ['Y', 'Yurt', 'ultraconcentrated patchouli oil', 'Yurts'], ['Z', 'Ziggurat', 'blood of the damned', 'Ziggurats']];
   function zoneOf(letter) { return ZONES.filter(function (z) { return z[0] === letter; })[0]; }
 
   // Bookmarklets players can drag to their bookmarks bar (the code is in two text files beside this script).
@@ -196,7 +196,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     root.appendChild(element(doc, 'p', 'Each kind of room (the third word of its name) gives one item. To find rooms of a kind,'
       + ' type your three letters, a hyphen and the kind\u2019s letter in "More letters" above: ' + mine + '-O lists the'
       + ' Orphanages (unused birthday cupcake) whose other two words start with two of ' + dotted(mine) + ' ('
-      + mine[0] + mine[1] + 'O, ' + mine[0] + mine[2] + 'O and ' + mine[1] + mine[2] + 'O).'));
+      + mine[0] + mine[1] + 'O, ' + mine[0] + mine[2] + 'O and ' + mine[1] + mine[2] + 'O), in one list.'));
     var table = element(doc, 'table');
     ZONES.forEach(function (z) {
       var row = element(doc, 'tr');
@@ -487,9 +487,15 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     var own = settings.letters ? [[settings.letters, 'your name']] : [];
     own.concat(settings.extra.concat(extras).map(function (letters) { return [letters, '']; })).forEach(function (set) {
       var hits = matches(list, set[0]);
-      var zoned = /^([A-Z]{2})-([A-Z])$/.exec(set[0]), zone = zoned && zoneOf(zoned[2]);
-      var label = zoned ? dotted(zoned[1] + zoned[2]) + ' (' + (zone ? zone[1] + ': ' + zone[2] : zoned[2] + ' third') + ')'
-        : dotted(set[0]) + (set[1] ? ' (' + set[1] + ')' : '');
+      var zoned = /^([A-Z]{2,3})-([A-Z])$/.exec(set[0]), zone = zoned && zoneOf(zoned[2]);
+      var label;
+      if (zoned) {
+        var kinds = zone ? zone[3] : zoned[2] + ' rooms';
+        var whose = zoned[1] === settings.letters ? 'your name' : dotted(zoned[1]);
+        label = kinds + ' - ' + dotted(zoned[1]) + ' (' + kinds + ' + ' + whose + ')';
+      } else {
+        label = dotted(set[0]) + (set[1] ? ' (' + set[1] + ')' : '');
+      }
       root.appendChild(element(doc, 'h3', label + ': ' + hits.length));
       if (!hits.length) return;
       var farthest = Math.max.apply(null, hits.map(function (hit) { return hit.distance; }));

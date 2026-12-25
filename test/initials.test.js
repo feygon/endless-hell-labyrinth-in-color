@@ -44,8 +44,18 @@ module.exports = {
     assert.strictEqual(unusualSummary(list), '1 portal, 1 active guard tower, 2 rooms to fight, 1 place to dig');
   },
   'other rooms are left out': () => assert.strictEqual(matches(rooms, 'HBI').length, 1),
-  'a hyphen set gives each pair of the three letters with the zone letter': () => {
-    assert.deepStrictEqual(splitSets('ALT-O').kept, ['AL-O', 'AT-O', 'LT-O']);
+  'a three-letter hyphen set is kept whole, as one set': () => {
+    assert.deepStrictEqual(splitSets('alt-o').kept, ['ALT-O']);
+  },
+  'a three-letter hyphen set matches any two of its letters, then the zone letter third': () => {
+    const zoned = [
+      { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '1, 1' },   // GNO
+      { n: 'The Raunchy Gas-Fired Orphanage (1)', xy: '2, 2' },  // RGO
+      { n: 'The Napalm Raunchy Orphanage (1)', xy: '3, 3' },     // NRO
+      { n: 'The Gas-Fired Gas-Fired Orphanage (1)', xy: '4, 4' },// GGO: one letter twice
+      { n: 'The Gas-Fired Orphan Napalm (1)', xy: '5, 5' }       // GON: O not third
+    ];
+    assert.deepStrictEqual(matches(zoned, 'GNR-O').map(h => h.x).sort(), [1, 2, 3]);
   },
   'a two-letter hyphen set is kept as it is (what the input box shows after Go)': () => {
     assert.deepStrictEqual(splitSets('al-o ROM').kept, ['AL-O', 'ROM']);
