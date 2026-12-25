@@ -44,6 +44,23 @@ module.exports = {
     assert.strictEqual(unusualSummary(list), '1 portal, 1 active guard tower, 2 rooms to fight, 1 place to dig');
   },
   'other rooms are left out': () => assert.strictEqual(matches(rooms, 'HBI').length, 1),
+  'a hyphen set gives each pair of the three letters with the zone letter': () => {
+    assert.deepStrictEqual(splitSets('ALT-O').kept, ['AL-O', 'AT-O', 'LT-O']);
+  },
+  'a two-letter hyphen set is kept as it is (what the input box shows after Go)': () => {
+    assert.deepStrictEqual(splitSets('al-o ROM').kept, ['AL-O', 'ROM']);
+  },
+  'a hyphen set needs different letters': () => {
+    assert.deepStrictEqual(splitSets('AAT-O AL-L ALT-').refused, ['AAT-O', 'AL-L', 'ALT-']);
+  },
+  'a hyphen set matches only rooms whose third word starts with the zone letter': () => {
+    const zoned = [
+      { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '1, 1' },   // GNO: G and N in any order, O third
+      { n: 'The Napalm Gas-Fired Orphanage (1)', xy: '2, 2' },   // NGO
+      { n: 'The Gas-Fired Orphan Napalm (1)', xy: '3, 3' }       // GON: O not third
+    ];
+    assert.deepStrictEqual(matches(zoned, 'GN-O').map(h => h.x).sort(), [1, 2]);
+  },
   'newest veins come grouped Default, Cold, Hot, Sleaze, Spooky, Stench': () => {
     const veins = [
       { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '1, 1' },   // Hot
