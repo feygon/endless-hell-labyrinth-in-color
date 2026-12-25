@@ -458,7 +458,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     var list = data.rooms;
 
     var form = element(doc, 'p');
-    form.appendChild(doc.createTextNode('More letters (e.g. ROM XYZ, or ' + (settings.letters || 'ALT') + '-O for a kind of room):'));
+    form.appendChild(doc.createTextNode('More letters (e.g. ABC XYZ, or ABC-X for a kind of room):'));
     form.appendChild(element(doc, 'br'));
     var input = element(doc, 'input');
     input.value = extras.join(' ');
