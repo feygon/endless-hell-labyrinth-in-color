@@ -2,13 +2,14 @@
 // three words have a set of initials in any order: the player's own (the first three different letters of their
 // name, worked out by the relay override) and any extra sets from the settings. Each room shows its element,
 // position (aligned on the comma) and distance from 0,0; a * left of the position marks the farthest of each set.
-// It can also list the farthest tub of each type and the farthest Meat Mound, and the unusual finds.
+// It lists the newest Giant Veins of Gems first (5 of each element, with when each was first seen), and can also
+// list the farthest tub of each type and the unusual finds.
 // The rooms come from the page's accessible-mode list (c26acc().fight). A hidden copy of the page
 // (#initials-harvest) switches itself to accessible mode, gives up its list, and switches back; the parent stops
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.4.4';
+var BUILT_FOR = '1.4.5';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -65,7 +66,26 @@ function unusualSummary(list) {
   return parts.join(', ');
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary };
+// The Giant Veins of Gems by element, in VEIN_ORDER: per element, the `per` latest by first-seen time (seen:
+// {"x,y": time}; 0 = there before tracking began, listed after the stamped ones), ties by distance from 0,0.
+var VEIN_ORDER = ['Default', 'Cold', 'Hot', 'Sleaze', 'Spooky', 'Stench'];
+function newestVeins(list, seen, per) {
+  var groups = VEIN_ORDER.map(function (el) { return { element: el, veins: [] }; });
+  (list || []).forEach(function (room) {
+    var xy = String(room.xy).split(',').map(Number);
+    if (xy.length !== 2 || !isFinite(xy[0]) || !isFinite(xy[1])) return;
+    var group = groups[VEIN_ORDER.indexOf(window.hl.elementOf(room.n) || 'Default')];
+    if (!group) return;
+    group.veins.push({ n: room.n, x: xy[0], y: xy[1], t: (seen || {})[xy[0] + ',' + xy[1]] || 0, d: xy[0] * xy[0] + xy[1] * xy[1] });
+  });
+  groups.forEach(function (group) {
+    group.veins.sort(function (a, b) { return (b.t - a.t) || (b.d - a.d); });
+    group.veins = group.veins.slice(0, per);
+  });
+  return groups;
+}
+
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -80,8 +100,9 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     ['Spooky Tub', 'Waters of Styx', 'Sleaze, Cold'],
     ['Stench Tub', 'Waters of Pyriphlegethon', 'Hot, Spooky']
   ];
-  // The places whose farthest one is listed: the tubs, then the Meat Mound.
-  var FARTHEST = TUBS.concat([['Meat Mound', 'Meat', '']]);
+  // The places whose farthest one is listed: the tubs.
+  var FARTHEST = TUBS;
+  var GIANT = 'Giant Vein of Gems', SEEN_KEY = 'hellLabyrinth.veinSeen', VEINS_EACH = 5;
 
   // Point-of-interest categories that are normal; anything else is listed as unusual.
   var KNOWN_POI = ['Accursed Oven', 'Cardboard Box', 'Cold Tub', 'Damned Elf', 'Doorways', 'Gem Vein',
@@ -138,6 +159,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     FARTHEST.forEach(function (tub) {
       out.tubs[tub[0]] = ((acc.poi && acc.poi[tub[0]]) || []).map(function (spot) { return { n: spot.n, xy: spot.xy }; });
     });
+    out.giant = ((acc.poi && acc.poi[GIANT]) || []).map(function (spot) { return { n: spot.n, xy: spot.xy }; });
     out.unusual = unusualIn(acc, win);
     out.counted = countOf(acc.poi) + ' points of interest, ' + countOf(acc.fight) + ' rooms to fight, '
       + countOf(acc.dig) + ' places to dig';
@@ -206,10 +228,46 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     return node;
   }
 
-  // A table of the farthest tub of each type and the farthest Meat Mound: type, what it gives, room,
-  // position, distance.
+  // The newest Giant Veins of Gems, VEINS_EACH of each element, with when this browser first saw each. Seeing
+  // the report's list counts as a look (stamps are shared with the map's own vein pins, colors.js).
+  function renderVeins(doc, root, giant) {
+    root.appendChild(element(doc, 'h3', 'Newest Giant Veins of Gems'));
+    var entries = [];
+    (giant || []).forEach(function (room) {
+      var xy = String(room.xy).split(',').map(Number);
+      if (xy.length === 2 && isFinite(xy[0]) && isFinite(xy[1])) entries.push({ x: xy[0], y: xy[1] });
+    });
+    var stored = null;
+    try { var parsed = JSON.parse(localStorage.getItem(SEEN_KEY)); if (parsed && typeof parsed === 'object') stored = parsed; } catch (e) { stored = null; }
+    var tracked = hl.veinSeen(entries, stored, Date.now());
+    if (tracked.changed) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(tracked.seen)); } catch (e) { /* storage full or blocked */ } }
+    root.appendChild(element(doc, 'p', 'Press Re-run every so often: a vein that appears since the last look shows the time it was'
+      + ' first seen, so you can take the fresh ones. "earlier" means it was there before tracking began.'));
+    if (!entries.length) { root.appendChild(element(doc, 'p', 'None known.')); return; }
+    var table = element(doc, 'table');
+    newestVeins(giant, tracked.seen, VEINS_EACH).forEach(function (group) {
+      group.veins.forEach(function (vein, i) {
+        var row = element(doc, 'tr');
+        var kind = element(doc, 'td', i === 0 ? group.element : '');
+        if (hl.ELEMENT_COLORS[group.element]) kind.style.color = hl.ELEMENT_COLORS[group.element];
+        row.appendChild(kind);
+        row.appendChild(element(doc, 'td', vein.n));
+        var where = element(doc, 'td');
+        where.className = 'num';
+        where.appendChild(centreLink(doc, vein.x, vein.y, vein.x + ', ' + vein.y));
+        row.appendChild(where);
+        var when = element(doc, 'td', vein.t > 0 ? hl.timeStamp(vein.t) : 'earlier');
+        when.className = 'num';
+        row.appendChild(when);
+        table.appendChild(row);
+      });
+    });
+    root.appendChild(table);
+  }
+
+  // A table of the farthest tub of each type: type (without "Tub"), its effect, room, position, distance.
   function renderTubs(doc, root, tubs) {
-    root.appendChild(element(doc, 'h3', 'Farthest tubs and Meat Mound'));
+    root.appendChild(element(doc, 'h3', 'Farthest tubs'));
     var table = element(doc, 'table');
     FARTHEST.forEach(function (tub) {
       var best = null;
@@ -219,8 +277,8 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       });
       if (best) best.distance = Math.sqrt(best.squared);   // compared squared; one root for the winner
       var row = element(doc, 'tr');
-      row.appendChild(element(doc, 'td', tub[0]));
-      row.appendChild(element(doc, 'td', tub[1] + (tub[2] ? ' (' + tub[2] + ')' : '')));
+      row.appendChild(element(doc, 'td', tub[0].replace(/ Tub$/, '')));
+      row.appendChild(element(doc, 'td', tub[1]));
       if (!best) {
         row.appendChild(element(doc, 'td', 'none known'));
       } else {
@@ -311,6 +369,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     var refused = splitSets(input.value).refused;
     if (refused.length) form.appendChild(element(doc, 'div', 'Not used (each set needs three different letters): ' + refused.join(' ')));
     root.appendChild(form);
+    renderVeins(doc, root, data.giant);
     if (settings.farthest) renderTubs(doc, root, data.tubs);
 
     var own = settings.letters ? [[settings.letters, 'your name']] : [];

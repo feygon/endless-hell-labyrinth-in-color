@@ -262,6 +262,12 @@
     return { newest: newest, furthest: furthest };
   };
 
+  // A first-seen time as the clock time (today) or month/day and time (earlier days).
+  hl.timeStamp = function (t) {
+    var d = new Date(t), text = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? text : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + text;
+  };
+
   hl.pixelScale = function (map) {
     return map && map.clientWidth > 0 ? map.width / map.clientWidth : 1;
   };

@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
-const { initialsOf, matches, splitSets, unusualSummary } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
+const { initialsOf, matches, splitSets, unusualSummary, newestVeins } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
 
 const rooms = [
   { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '96, 173' },
@@ -43,5 +43,27 @@ module.exports = {
     ];
     assert.strictEqual(unusualSummary(list), '1 portal, 1 active guard tower, 2 rooms to fight, 1 place to dig');
   },
-  'other rooms are left out': () => assert.strictEqual(matches(rooms, 'HBI').length, 1)
+  'other rooms are left out': () => assert.strictEqual(matches(rooms, 'HBI').length, 1),
+  'newest veins come grouped Default, Cold, Hot, Sleaze, Spooky, Stench': () => {
+    const veins = [
+      { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '1, 1' },   // Hot
+      { n: 'The Grody Oblivion Nursery (1)', xy: '2, 2' },       // Default
+      { n: 'The Grody Odor Nursery (1)', xy: '3, 3' }            // Stench
+    ];
+    const groups = newestVeins(veins, { '1,1': 30, '2,2': 20, '3,3': 10 }, 5);
+    assert.deepStrictEqual(groups.map(g => g.element), ['Default', 'Cold', 'Hot', 'Sleaze', 'Spooky', 'Stench']);
+    assert.deepStrictEqual(groups.map(g => g.veins.length), [1, 0, 1, 0, 0, 1]);
+  },
+  'newest veins: latest first-seen time first, at most the count asked for': () => {
+    const veins = [1, 2, 3, 4, 5, 6, 7].map(i => ({ n: 'The Gas-Fired Napalm Orphanage (1)', xy: i + ', 0' }));
+    const seen = { '1,0': 10, '2,0': 70, '3,0': 30, '4,0': 0, '5,0': 50, '6,0': 60, '7,0': 40 };
+    const hot = newestVeins(veins, seen, 5).find(g => g.element === 'Hot').veins;
+    assert.deepStrictEqual(hot.map(v => v.x), [2, 6, 5, 7, 3]);
+    assert.strictEqual(hot[0].t, 70);
+  },
+  'newest veins: one never stamped (time 0) comes after stamped ones': () => {
+    const veins = [{ n: 'The Gas-Fired Napalm Orphanage (1)', xy: '9, 9' }, { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '1, 1' }];
+    const hot = newestVeins(veins, { '9,9': 0, '1,1': 5 }, 5).find(g => g.element === 'Hot').veins;
+    assert.deepStrictEqual(hot.map(v => v.x + ',' + v.y), ['1,1', '9,9']);
+  }
 };
