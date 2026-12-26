@@ -69,7 +69,7 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
     hl.doorRoomsAt = Date.now();
     if (!layer) layer = hl.layer('outline', 4, hl.drawOutline);
     var grid = [];
-    if (parts.grid) hl.gridRuns(j.open, SIZE, j.box).forEach(function (r) { grid.push(r[0] - OFFSET, r[1] - OFFSET, r[2] - OFFSET, r[3] - OFFSET); });
+    if (parts.grid && typeof hl.gridRuns === 'function') hl.gridRuns(j.open, SIZE, j.box).forEach(function (r) { grid.push(r[0] - OFFSET, r[1] - OFFSET, r[2] - OFFSET, r[3] - OFFSET); });
     layer.data({ walls: wl, gaps: gl, grid: grid, parts: { glow: !!parts.glow, ticks: !!parts.ticks, close: !!parts.close, grid: !!parts.grid } });
   }
 
