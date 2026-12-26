@@ -120,6 +120,29 @@
     return { walls: walls, gaps: gaps };
   };
 
+  // The grid: every side two open rooms share, merged into straight runs, as [x1, y1, x2, y2] in room units
+  // (horizontal runs first). The outline already draws the outer sides. box: [x0, y0, x1, y1] of open rooms.
+  hl.gridRuns = function (open, size, box) {
+    var runs = [];
+    for (var y = box[1] + 1; y <= box[3]; y++) {
+      var start = null;
+      for (var x = box[0]; x <= box[2] + 1; x++) {
+        var shared = x <= box[2] && open[(y - 1) * size + x] && open[y * size + x];
+        if (shared && start === null) start = x;
+        if (!shared && start !== null) { runs.push([start, y, x, y]); start = null; }
+      }
+    }
+    for (var vx = box[0] + 1; vx <= box[2]; vx++) {
+      var vstart = null;
+      for (var vy = box[1]; vy <= box[3] + 1; vy++) {
+        var vshared = vy <= box[3] && open[vy * size + vx - 1] && open[vy * size + vx];
+        if (vshared && vstart === null) vstart = vy;
+        if (!vshared && vstart !== null) { runs.push([vx, vstart, vx, vy]); vstart = null; }
+      }
+    }
+    return runs;
+  };
+
   // Drawing, shared by the render worker and the main-thread fallback. v is the view: b0, b1 (screen position of
   // room (0, 0)'s corner), s (room size in screen px), k (canvas px per screen px), w and h (canvas size).
   // Outline data d: walls as four flat [x1, y1, x2, y2, ...] lists in room units, one per outward side (north,
@@ -128,6 +151,17 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, v.w, v.h);
     var s = v.s, k = v.k, wide = s < 40;
+    // The grid (lighter red, 1 px) only where rooms are at least 6 px across; under the wall, and also at close
+    // zoom when the outline itself is off there.
+    if (d && d.parts && d.parts.grid && d.grid && d.grid.length && s >= 6) {
+      if (!d.gridPath) {
+        d.gridPath = new Path2D();
+        for (var gi = 0; gi < d.grid.length; gi += 4) { d.gridPath.moveTo(d.grid[gi], d.grid[gi + 1]); d.gridPath.lineTo(d.grid[gi + 2], d.grid[gi + 3]); }
+      }
+      g.setTransform(s * k, 0, 0, s * k, v.b0 * k, v.b1 * k);
+      g.lineWidth = 1 / s; g.lineCap = 'butt'; g.strokeStyle = 'rgba(255, 128, 110, 0.55)';
+      g.stroke(d.gridPath);
+    }
     if (!d || !d.walls || (!wide && !d.parts.close)) return;
     if (!d.paths) d.paths = d.walls.map(function (list) {
       var p = new Path2D();

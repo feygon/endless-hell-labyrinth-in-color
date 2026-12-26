@@ -7,6 +7,8 @@
 //            least 100 rooms, and every smaller pocket inside the shape that has a "Dig through" on its border.
 //            A pocket with no "Dig through" is a plain void and gets nothing.
 //   Zooms:   below 40, wall, ticks and glow; at 40 and up (outline.close), wall and ticks, no glow.
+//   Grid:    (outline.grid, off unless switched on) lighter red lines on every side two open rooms share,
+//            where rooms are at least 6 px across.
 //   Doors:   c26frontierdoors(gx, gy)[0] on a closed room is a mask of the open rooms with a door into it:
 //            1 north (gy - 1), 2 east (gx + 1), 4 south (gy + 1), 8 west (gx - 1). It is slow (about 0.7 s
 //            over the whole frontier), so the rooms are checked a few hundred per frame.
@@ -66,7 +68,9 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
     hl.doorRooms = digs;
     hl.doorRoomsAt = Date.now();
     if (!layer) layer = hl.layer('outline', 4, hl.drawOutline);
-    layer.data({ walls: wl, gaps: gl, parts: { glow: !!parts.glow, ticks: !!parts.ticks, close: !!parts.close } });
+    var grid = [];
+    if (parts.grid) hl.gridRuns(j.open, SIZE, j.box).forEach(function (r) { grid.push(r[0] - OFFSET, r[1] - OFFSET, r[2] - OFFSET, r[3] - OFFSET); });
+    layer.data({ walls: wl, gaps: gl, grid: grid, parts: { glow: !!parts.glow, ticks: !!parts.ticks, close: !!parts.close, grid: !!parts.grid } });
   }
 
   function frame(now) {

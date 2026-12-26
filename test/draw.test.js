@@ -27,6 +27,13 @@ module.exports = {
     assert.deepStrictEqual(g.fills.sort(), [0, 1, 1]);   // a gem vein and the whiteboard remain; the hidden tower leaves an empty path
   },
   'nothing at zoom 120 and up': () => { const g = ctx(); hl.drawFinds(g, data(false), view(130)); assert.strictEqual(g.texts + g.fills.length, 0); },
+  'grid only from zoom 6, and only when switched on': () => {
+    const d = (on, grid) => ({ walls: [[0, 0, 1, 0], [], [], []], gaps: [], grid: grid, parts: { glow: false, ticks: false, close: true, grid: on } });
+    const n = (dd, s) => { const g = ctx(); hl.drawOutline(g, dd, view(s)); return g.strokes; };
+    assert.strictEqual(n(d(true, [0, 1, 1, 1]), 6), n(d(true, []), 6) + 1);
+    assert.strictEqual(n(d(true, [0, 1, 1, 1]), 5), n(d(true, []), 5));
+    assert.strictEqual(n(d(false, [0, 1, 1, 1]), 20), n(d(false, []), 20));
+  },
   'outline only at close zoom when switched on': () => {
     const d = c => ({ walls: [[0, 0, 1, 0], [], [], []], gaps: [], parts: { glow: true, ticks: true, close: c } });
     let g = ctx(); hl.drawOutline(g, d(false), view(60)); assert.strictEqual(g.strokes, 0);

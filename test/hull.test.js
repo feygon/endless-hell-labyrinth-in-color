@@ -15,6 +15,16 @@ const aroundCenter = e => Math.min(e[0], e[2]) >= 3 && Math.max(e[0], e[2]) <= 4
   && Math.min(e[1], e[3]) >= 3 && Math.max(e[1], e[3]) <= 4;
 
 module.exports = {
+  'grid: the shared sides of open rooms, merged into runs': () => {
+    const open = new Uint8Array(25);
+    for (let y = 1; y <= 2; y++) for (let x = 1; x <= 2; x++) open[y * 5 + x] = 1;
+    assert.deepStrictEqual(hl.gridRuns(open, 5, [1, 1, 2, 2]), [[1, 2, 3, 2], [2, 1, 2, 3]]);
+  },
+  'grid: no line beside a closed room': () => {
+    const runs = hl.gridRuns(ring(), SIZE, BOX);
+    assert.strictEqual(runs.filter(aroundCenter).length, 0);
+    assert.ok(runs.length > 0);
+  },
   'a one-room hole is a pocket, not outside': () => {
     const a = hl.hullAreas(ring(), SIZE, 100);
     assert.strictEqual(a.outside[CENTER], 0);

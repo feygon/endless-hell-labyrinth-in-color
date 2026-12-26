@@ -84,7 +84,7 @@ void test_switches() {
 	check("part off when feature off", !hl_is_on("outline.ticks"));
 	set_property(feature, saved_feature);
 	set_property(part, saved_part);
-	check("switch list", count(HL_SWITCHES) == 14);
+	check("switch list", count(HL_SWITCHES) == 15);
 	check("version 1.4.5 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.4.5\""));
 	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.4.5: too slow on my laptop");
 	check("uninstall text without a reason", hl_uninstall_text("   ") == "");
@@ -180,6 +180,18 @@ void test_kinds() {
 	hl_restore_prefs(saved);
 }
 
+void test_grid_default() {
+	string[string] saved = hl_saved_prefs();
+	foreach i, name in HL_SWITCHES set_property(hl_pref(name), "");
+	check("grid is off until switched on", !hl_is_on("outline.grid") && hl_is_on("outline.glow"));
+	check("grid off in the settings object", contains_text(hl_settings_json(false), "\"grid\": false"));
+	set_property(hl_pref("outline.grid"), "true");
+	check("grid on when switched on", hl_is_on("outline.grid") && contains_text(hl_settings_json(false), "\"grid\": true"));
+	set_property(hl_pref("outline"), "false");
+	check("grid off with the outline off", !hl_is_on("outline.grid"));
+	hl_restore_prefs(saved);
+}
+
 void main() {
 	test_letters();
 	test_sets();
@@ -188,6 +200,7 @@ void main() {
 	test_vein_and_json();
 	test_switches();
 	test_form();
+	test_grid_default();
 	test_kinds();
 	string summary = passed + " passed, " + failed + " failed";
 	print(summary, failed == 0 ? "green" : "red");

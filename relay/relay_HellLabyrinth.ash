@@ -3,7 +3,7 @@
 import <hell_labyrinth/hell_labyrinth_lib.ash>
 
 string[string] HL_LABELS = {
-	"outline": "Outline", "outline.ticks": "Door ticks", "outline.glow": "Door glow", "outline.close": "Outline at zoom 40 and up",
+	"outline": "Outline", "outline.ticks": "Door ticks", "outline.glow": "Door glow", "outline.close": "Outline at zoom 40 and up", "outline.grid": "Grid (lighter red lines between dug rooms; not when zoomed out far)",
 	"colors": "Element colors in accessible mode",
 	"finds": "Colored finds",
 	"zoomed": "Finds when zoomed out", "zoomed.reddots": "Big red dots (towers, unusual finds)",
@@ -22,7 +22,7 @@ string hl_checkbox(string name) {
 	boolean part = index_of(name, ".") > 0;
 	string box = "<input type=\"checkbox\" id=\"" + id + "\" name=\"" + name + "\""
 		+ (part ? " data-feature=\"" + substring(name, 0, index_of(name, ".")) + "\"" : "")
-		+ (get_property(hl_pref(name)) != "false" ? " checked" : "") + ">";
+		+ (((HL_OFF_BY_DEFAULT contains name) ? get_property(hl_pref(name)) == "true" : get_property(hl_pref(name)) != "false") ? " checked" : "") + ">";
 	return "<div class=\"" + (part ? "part" : "feature") + "\">" + box
 		+ " <label for=\"" + id + "\">" + hl_html(HL_LABELS[name]) + "</label></div>";
 }
