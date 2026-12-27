@@ -53,7 +53,7 @@ string hl_head_scripts(boolean show_now) {
 // The scripts for the end of the page: the other features, the player's extra scripts, then the ready event.
 string hl_body_scripts() {
 	string out = "";
-	foreach i, feature in split_string("zoomed outline colors initials", " ") {
+	foreach i, feature in split_string("zoomed towers outline colors initials", " ") {
 		if (hl_is_on(feature)) out += hl_script_tag(feature + ".js");
 	}
 	foreach i, name in split_string(get_property(hl_pref("extraJs")), " ") {

@@ -2,7 +2,7 @@
 // under the Gem Vein and Giant Vein of Gems groups of the points of interest, in their element's color, with the
 // element as the link's title; Default rooms keep the page's own color. The page builds the lists when accessible
 // mode opens (and on each switch, and when a group is expanded), so new links are colored as they appear.
-var BUILT_FOR = '1.4.10';
+var BUILT_FOR = '1.4.11';
 
 hl.start('colors.js', BUILT_FOR, [], function () {
   // The expandable groups whose links are rooms with a vein; each button names its list in aria-controls.

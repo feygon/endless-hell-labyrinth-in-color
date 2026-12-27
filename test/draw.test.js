@@ -26,6 +26,12 @@ module.exports = {
     hl.drawFinds(g, d, view(20));
     assert.deepStrictEqual(g.fills.sort(), [0, 1, 1]);   // a gem vein and the whiteboard remain; the hidden tower leaves an empty path
   },
+  'tower dots: one per tower below zoom 120, in one fill': () => { const g = ctx(); hl.drawTowers(g, { towers: [[1, 1], [9, 9], [-3, 2]], towerColor: '#e00' }, view(30)); assert.deepStrictEqual(g.fills, [3]); },
+  'no tower dots from zoom 120 up, or with no towers': () => {
+    let g = ctx(); hl.drawTowers(g, { towers: [[1, 1]], towerColor: '#e00' }, view(120)); assert.strictEqual(g.fills.length, 0);
+    g = ctx(); hl.drawTowers(g, { towers: [], towerColor: '#e00' }, view(30)); assert.strictEqual(g.fills.length, 0);
+    g = ctx(); hl.drawTowers(g, null, view(30)); assert.strictEqual(g.fills.length, 0);
+  },
   'nothing at zoom 120 and up': () => { const g = ctx(); hl.drawFinds(g, data(false), view(130)); assert.strictEqual(g.texts + g.fills.length, 0); },
   'grid only from zoom 6, and only when switched on': () => {
     const d = (on, grid) => ({ walls: [[0, 0, 1, 0], [], [], []], gaps: [], grid: grid, parts: { glow: false, ticks: false, close: true, grid: on } });

@@ -3,7 +3,7 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.4.10";
+string HL_VERSION = "1.4.11";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
@@ -11,6 +11,7 @@ string[int] HL_SWITCHES = {
 	"colors",
 	"finds",
 	"zoomed", "zoomed.reddots", "zoomed.digthrough",
+	"towers",
 	"initials", "initials.farthest", "initials.unusual", "initials.autoopen",
 	"links"
 };
@@ -121,6 +122,7 @@ string hl_settings_json(boolean show_now) {
 		+ ", " + hl_json_bool("giantVeinUsed", get_property("_hellLabyrinth.giantVeinUsed") == "true") + ", " + hl_kinds_json() + "}"
 		+ ", \"zoomed\": {" + hl_json_bool("on", hl_is_on("zoomed")) + ", " + hl_json_bool("reddots", hl_is_on("zoomed.reddots"))
 		+ ", " + hl_json_bool("digthrough", hl_is_on("zoomed.digthrough")) + "}"
+		+ ", \"towers\": {" + hl_json_bool("on", hl_is_on("towers")) + "}"
 		+ ", \"initials\": {" + hl_json_bool("on", hl_is_on("initials")) + ", " + hl_json_bool("farthest", hl_is_on("initials.farthest"))
 		+ ", " + hl_json_bool("unusual", hl_is_on("initials.unusual")) + ", " + hl_json_bool("showNow", show_now)
 		+ ", \"letters\": \"" + hl_json_escape(hl_letters_from_name(my_name())) + "\", \"extra\": [" + extra + "]}"
@@ -265,7 +267,7 @@ string hl_cli_help_html() {
 		+ "Features and parts:\n"
 		+ "  outline   outline.ticks   outline.glow   outline.close   outline.grid\n"
 		+ "  colors    finds    links\n"
-		+ "  zoomed    zoomed.reddots   zoomed.digthrough\n"
+		+ "  zoomed    zoomed.reddots   zoomed.digthrough   towers\n"
 		+ "  initials  initials.farthest   initials.unusual   initials.autoopen\n\n"
 		+ "Finds: gem vein, meat mound, damned elf, whiteboard, cardboard box, sober demon, accursed oven,\n"
 		+ "  giant vein, giant vein mined, dig through, unusual, towers\n"

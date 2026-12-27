@@ -242,6 +242,20 @@
     }
   };
 
+  // Tower data d: towers as [gx, gy], towerColor. Big dots below zoom 120 (where the page draws no labels), one fill.
+  hl.drawTowers = function (g, d, v) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, v.w, v.h);
+    if (!d || !d.towers || !d.towers.length || v.s >= 120) return;
+    g.setTransform(v.k, 0, 0, v.k, 0, 0);
+    var t = new Path2D(), s = v.s;
+    for (var n = 0; n < d.towers.length; n++) {
+      var x = v.b0 + (d.towers[n][0] + 0.5) * s, y = v.b1 + (d.towers[n][1] + 0.5) * s;
+      t.moveTo(x + 9, y); t.arc(x, y, 9, 0, 2 * Math.PI);
+    }
+    g.fillStyle = d.towerColor; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(t); g.stroke(t);
+  };
+
   // An overlay canvas over the map, drawn by a worker thread where the browser can hand a canvas to one, and by
   // draw(g, data, view) on the main thread otherwise. place(map) keeps it on the map and returns the view;
   // data(d) and view(v) redraw only when something changed.
