@@ -3,8 +3,9 @@
 // (c26locked().towers), which keeps defeated towers. Portals ("A Tear in the World") are found by scanning the map
 // a few rows a frame; where one leads comes from portal_data.js (players' list, not complete). Hovering a dot shows
 // a tooltip (the tower's room, or the portal's room and destination) and, for a portal, a blue line to where it leads.
-// Clicking tower dots joins them with red lines in click order (saved in this browser; Undo / Clear by the map).
-var BUILT_FOR = '1.4.17';
+// Clicking tower or portal dots joins them with red lines in click order, towers and portals in one path (saved in
+// this browser; Undo / Clear by the map).
+var BUILT_FOR = '1.4.18';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -49,7 +50,7 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   function send() {
     var h = hover && hover.kind === 'portal' && DEST[hover.gx + ',' + hover.gy];
     var d = { towers: showTowers ? towers : [], portals: showPortals ? portals : [], towerColor: hl.kindColor('towers'),
-      portalColor: PORTAL_COLOR, path: showTowers ? path : [], hover: h ? { from: [hover.gx, hover.gy], to: [h[0], h[1]] } : null };
+      portalColor: PORTAL_COLOR, path: path, hover: h ? { from: [hover.gx, hover.gy], to: [h[0], h[1]] } : null };
     var key = JSON.stringify(d);
     if (key !== sent) { sent = key; layer.data(d); }
   }
@@ -87,11 +88,11 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     send();
   }, true);
 
-  // Joining towers: a click on a tower dot (below zoom 120) adds it to the lines; Undo and Clear sit by the map.
+  // Joining dots: a click on a tower or portal dot (below zoom 120) adds it to the lines; Undo and Clear sit by the map.
   var bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;z-index:30;display:none;background:#1a1a1a;color:#dcdcdc;border:1px solid #666;'
     + 'padding:3px 6px;font:12px Arial,sans-serif';
-  bar.appendChild(document.createTextNode('Tower lines: '));
+  bar.appendChild(document.createTextNode('Lines: '));
   function button(text, fn) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
     b.style.cssText = 'margin-left:4px;background:#333;color:#dcdcdc;border:1px solid #666;cursor:pointer';
@@ -104,11 +105,11 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   document.body.appendChild(bar);
   document.addEventListener('click', function (ev) {
     var map = document.querySelector('#view canvas');
-    if (!showTowers || !map || ev.target !== map) return;
+    if (!map || ev.target !== map) return;
     var b = c26roombox(ROOM_00);
     if (b[2] >= 120) return;
     var r = map.getBoundingClientRect(), m = hl.markerAt(list(), ev.clientX - r.left, ev.clientY - r.top, { b0: b[0], b1: b[1], s: b[2] });
-    if (!m || m.kind !== 'tower') return;
+    if (!m) return;
     path = hl.addToPath(path, [m.gx, m.gy]);
     savePath();
   }, true);
@@ -124,7 +125,7 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     }
     send();
     var rr = map.getBoundingClientRect();
-    bar.style.display = showTowers && path.length && c26roombox(ROOM_00)[2] < 120 ? 'block' : 'none';
+    bar.style.display = path.length && c26roombox(ROOM_00)[2] < 120 ? 'block' : 'none';
     bar.style.left = (rr.left + 8) + 'px'; bar.style.top = (rr.top + 8) + 'px';
     layer.view(layer.place(map, c26roombox(ROOM_00)));
   }, function () { if (layer) layer.remove(); tip.remove(); bar.remove(); });
