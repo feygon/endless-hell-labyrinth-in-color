@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
-const { initialsOf, matches, splitSets, unusualSummary, newestVeins, harvestState, harvestGiveUp } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
+const { initialsOf, matches, splitSets, unusualSummary, newestVeins, harvestState, harvestGiveUp, copyIsAccessible } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
 
 const rooms = [
   { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '96, 173' },
@@ -33,6 +33,13 @@ module.exports = {
     assert.strictEqual(harvestGiveUp(1201, 'Generating the labyrinth…'), true);
     assert.strictEqual(harvestGiveUp(3, 'Could not load the labyrinth: Failed to fetch'), true);
     assert.strictEqual(harvestGiveUp(3, 'Could not load the maze: x'), true);
+  },
+  'a copy that opened in accessible mode is not switched (its list comes once it has loaded)': () => {
+    const doc = (hidden) => ({ getElementById: (id) => id === 'acc' ? { hidden: hidden } : null });
+    assert.strictEqual(copyIsAccessible(doc(false)), true);
+    assert.strictEqual(copyIsAccessible(doc(true)), false);
+    assert.strictEqual(copyIsAccessible({ getElementById: () => null }), false);
+    assert.strictEqual(copyIsAccessible(null), false);
   },
   'harvest state: nothing loaded': () => {
     assert.strictEqual(harvestState(null, 0), 'the hidden copy never loaded; stage 0');

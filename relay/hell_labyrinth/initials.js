@@ -9,7 +9,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.4.8';
+var BUILT_FOR = '1.4.9';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -44,6 +44,11 @@ function matches(list, letters) {
       if (a.name !== b.name) return a.name < b.name ? -1 : 1;
       return a.distance - b.distance;
     });
+}
+
+// Whether a copy of the map shows its accessible-mode lists (the remembered mode), even before they are built.
+function copyIsAccessible(doc) {
+  try { var acc = doc && doc.getElementById('acc'); return !!acc && acc.hidden === false; } catch (e) { return false; }
 }
 
 // The map page's loading line while it is shown ("Loading...", or "Could not load the labyrinth: ..."), else "".
@@ -143,7 +148,7 @@ function newestVeins(list, seen, per) {
   return groups;
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState, harvestGiveUp: harvestGiveUp };
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState, harvestGiveUp: harvestGiveUp, copyIsAccessible: copyIsAccessible };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -339,7 +344,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     frame.setAttribute('data-hell-labyrinth-harvest', '1');
     frame.src = location.origin + '/crimbo26.php' + HARVEST;
     hostWin.document.body.appendChild(frame);
-    var stage = 0, tries = 0, list = null;
+    var stage = 0, tries = 0, list = null, switched = false;
     var wait = setInterval(function () {
       if (hostWin.closed) { clearInterval(wait); then(null); return; }
       var win = frame.contentWindow, toggle = win && win.document.getElementById('acctoggle');
@@ -347,11 +352,13 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
         stage = 2; // already in accessible mode (the remembered mode): the list is there, no switching
       } else if (stage === 0 && toggle && mapLoaded(win)) {
         keepModeToItself(win);
-        toggle.click();
+        // A copy that opened in accessible mode builds its list once it has loaded: switching it would turn the
+        // list off. Only a copy on the map is switched (and switched back afterwards).
+        if (!copyIsAccessible(win.document)) { toggle.click(); switched = true; }
         stage = 1;
       } else if (stage === 1 && roomsIn(win)) {
         list = roomsIn(win);
-        toggle.click(); // back to the map, so the remembered mode stays "map"
+        if (switched) toggle.click(); // back to the map; the remembered mode was never changed
         stage = 2;
       } else if (stage === 2 || harvestGiveUp(++tries, loadingLine(win))) {
         clearInterval(wait);
