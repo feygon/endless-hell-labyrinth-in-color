@@ -7,7 +7,8 @@ const P = window.hl.PORTALS;
 
 module.exports = {
   'portal data: every community portal, keyed by its start': () => {
-    assert.strictEqual(Object.keys(P).length, 41);
+    assert.strictEqual(Object.keys(P).length, 42);
+    assert.deepStrictEqual(P['-596,-372'], [357, 607, 'PWM', 'UOJ']);
     assert.deepStrictEqual(P['-634,277'], [390, 606, 'CFI', 'ADC']);
     assert.deepStrictEqual(P['-105,-238'], [-109, -231, 'VOF', 'CQA']);
   },

@@ -1,7 +1,8 @@
 // Endless Hell Labyrinth - IN COLOR: where each portal ("A Tear in the World") leads, from the list players put
-// together on the community spreadsheet (not complete; 2026-12-27). Key "x,y" = the portal's room; value = [the
-// destination's x, y, the start room's initials, the destination room's initials].
-var BUILT_FOR = '1.4.13';
+// together on the community spreadsheet (not complete; 2026-12-27, plus the Pernicious Wasting Museum portal).
+// Key "x,y" = the portal's room; value = [the destination's x, y, the start room's initials, the destination room's
+// initials].
+var BUILT_FOR = '1.4.14';
 window.hl = window.hl || {};
 window.hl.PORTALS = {
   "-505,93": [545, 450, "BCO", "SAJ"],
@@ -44,5 +45,6 @@ window.hl.PORTALS = {
   "-71,626": [595, 413, "ZDP", "GKR"],
   "-6,-7": [573, 542, "ZKX", "CGP"],
   "140,-75": [272, 619, "ZLM", "HZU"],
-  "300,599": [438, 623, "ZNT", "MZV"]
+  "300,599": [438, 623, "ZNT", "MZV"],
+  "-596,-372": [357, 607, "PWM", "UOJ"]
 };

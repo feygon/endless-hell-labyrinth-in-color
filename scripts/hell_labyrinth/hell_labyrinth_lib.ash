@@ -3,7 +3,7 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.4.13";
+string HL_VERSION = "1.4.14";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
@@ -32,7 +32,7 @@ string hl_pref(string name) {
 // Switches that are off until switched on (every other switch is on unless "false").
 boolean[string] HL_OFF_BY_DEFAULT = $strings[grid];
 
-// The grid was a part of the outline (outline.grid) before 1.4.13; an old setting moves to "grid" once.
+// The grid was a part of the outline (outline.grid) before 1.4.14; an old setting moves to "grid" once.
 void hl_move_old_grid() {
 	string old = get_property(hl_pref("outline.grid"));
 	if (old == "") return;

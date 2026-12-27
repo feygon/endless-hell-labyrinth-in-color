@@ -4,7 +4,7 @@
 // a few rows a frame; where one leads comes from portal_data.js (players' list, not complete). Hovering a dot shows
 // a tooltip (the tower's room, or the portal's room and destination) and, for a portal, a blue line to where it leads.
 // Clicking tower dots joins them with red lines in click order (saved in this browser; Undo / Clear by the map).
-var BUILT_FOR = '1.4.13';
+var BUILT_FOR = '1.4.14';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
