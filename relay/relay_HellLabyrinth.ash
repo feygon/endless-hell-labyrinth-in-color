@@ -8,7 +8,8 @@ string[string] HL_LABELS = {
 	"finds": "Colored finds",
 	"zoomed": "Finds when zoomed out", "zoomed.reddots": "Big red dots for unusual finds",
 	"zoomed.digthrough": "\"Dig through\" markers",
-	"towers": "Guard towers as big red dots when zoomed out (defeated ones too)",
+	"towers": "Guard towers as big red dots when zoomed out (defeated ones too; hover for its room)",
+	"portals": "Portals (A Tear in the World) as big blue dots when zoomed out (hover for where it leads)",
 	"initials": "Initials report", "initials.farthest": "Farthest tubs",
 	"initials.unusual": "Unusual finds", "initials.autoopen": "Open the report on the first map load each day",
 	"links": "Shareable \"Copy link\""

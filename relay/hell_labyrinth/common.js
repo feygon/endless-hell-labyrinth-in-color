@@ -242,18 +242,68 @@
     }
   };
 
-  // Tower data d: towers as [gx, gy], towerColor. Big dots below zoom 120 (where the page draws no labels), one fill.
-  hl.drawTowers = function (g, d, v) {
+  // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, and hover { from: [gx, gy], to: [gx, gy] }
+  // for a hovered portal with a known destination, and path: the towers the player joined, in click order. Big dots below zoom 120 (where the page draws no labels): towers
+  // in one red fill, portals in one blue fill; a hovered portal adds a line to its destination and a ring there.
+  hl.drawMarkers = function (g, d, v) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, v.w, v.h);
-    if (!d || !d.towers || !d.towers.length || v.s >= 120) return;
+    if (!d || v.s >= 120) return;
     g.setTransform(v.k, 0, 0, v.k, 0, 0);
-    var t = new Path2D(), s = v.s;
-    for (var n = 0; n < d.towers.length; n++) {
-      var x = v.b0 + (d.towers[n][0] + 0.5) * s, y = v.b1 + (d.towers[n][1] + 0.5) * s;
-      t.moveTo(x + 9, y); t.arc(x, y, 9, 0, 2 * Math.PI);
+    var s = v.s;
+    function at(c) { return [v.b0 + (c[0] + 0.5) * s, v.b1 + (c[1] + 0.5) * s]; }
+    function dots(list, color) {
+      if (!list || !list.length) return;
+      var p = new Path2D();
+      for (var n = 0; n < list.length; n++) { var q = at(list[n]); p.moveTo(q[0] + 9, q[1]); p.arc(q[0], q[1], 9, 0, 2 * Math.PI); }
+      g.fillStyle = color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(p); g.stroke(p);
     }
-    g.fillStyle = d.towerColor; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(t); g.stroke(t);
+    if (d.hover && d.hover.to) {
+      var a = at(d.hover.from), z = at(d.hover.to), line = new Path2D(), ring = new Path2D();
+      line.moveTo(a[0], a[1]); line.lineTo(z[0], z[1]);
+      ring.moveTo(z[0] + 13, z[1]); ring.arc(z[0], z[1], 13, 0, 2 * Math.PI);
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(line);
+      g.strokeStyle = d.portalColor; g.lineWidth = 3; g.stroke(line); g.stroke(ring);
+    }
+    if (d.path && d.path.length > 1) {
+      var tl = new Path2D(), p0 = at(d.path[0]);
+      tl.moveTo(p0[0], p0[1]);
+      for (var j = 1; j < d.path.length; j++) { var pj = at(d.path[j]); tl.lineTo(pj[0], pj[1]); }
+      g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(tl);
+      g.strokeStyle = d.towerColor; g.lineWidth = 3; g.stroke(tl);
+    }
+    dots(d.portals, d.portalColor);
+    dots(d.towers, d.towerColor);
+  };
+
+  // The joined towers with one more: the same tower twice in a row adds nothing.
+  hl.addToPath = function (path, cell) {
+    var last = path[path.length - 1];
+    if (last && last[0] === cell[0] && last[1] === cell[1]) return path.slice();
+    return path.concat([cell]);
+  };
+
+  // The marker (from list, { kind, gx, gy }) nearest the mouse at (px, py) in the map's CSS pixels, within reach of
+  // its dot, else null. v: { b0, b1, s } as from c26roombox (room (0, 0)'s top left and the room size).
+  hl.markerAt = function (list, px, py, v) {
+    var reach = Math.max(11, v.s / 2), best = null, bestD = reach * reach;
+    (list || []).forEach(function (m) {
+      var dx = v.b0 + (m.gx + 0.5) * v.s - px, dy = v.b1 + (m.gy + 0.5) * v.s - py, dd = dx * dx + dy * dy;
+      if (dd <= bestD) { bestD = dd; best = m; }
+    });
+    return best;
+  };
+
+  // A room's name as the page builds it: its element's first and second word lists and the kind list, picked by the
+  // three letters of its code; "" without a code.
+  hl.roomName = function (words, el, code) {
+    if (!code || !words) return '';
+    var lists = [words[el + '_1'], words[el + '_2'], words.all_3], out = [];
+    for (var k = 0; k < 3; k++) {
+      var w = lists[k] && lists[k][code.charCodeAt(k) - 97];
+      out.push(w ? w.charAt(0).toUpperCase() + w.slice(1) : '?');
+    }
+    return 'The ' + out.join(' ');
   };
 
   // An overlay canvas over the map, drawn by a worker thread where the browser can hand a canvas to one, and by

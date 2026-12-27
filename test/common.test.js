@@ -151,4 +151,11 @@ module.exports = {
     t.restore();
     assert.deepStrictEqual([a, b], [[], []]);
   }
+  ,'roomName builds a room name from its element words and three-letter code, like the page': () => {
+    const t = load({ version: 1 });
+    const words = { physical_1: ['awful', 'bestial'], physical_2: ['angst', 'blood'], all_3: ['abattoir', 'bordello', 'casino'], cold_1: ['arctic'], cold_2: ['avalanche'] };
+    const a = t.hl.roomName(words, 'physical', 'bac'), b = t.hl.roomName(words, 'cold', 'aaa'), c = t.hl.roomName(words, 'physical', '');
+    t.restore();
+    assert.deepStrictEqual([a, b, c], ['The Bestial Angst Casino', 'The Arctic Avalanche Abattoir', '']);
+  }
 };

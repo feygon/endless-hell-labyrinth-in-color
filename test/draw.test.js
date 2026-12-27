@@ -26,11 +26,32 @@ module.exports = {
     hl.drawFinds(g, d, view(20));
     assert.deepStrictEqual(g.fills.sort(), [0, 1, 1]);   // a gem vein and the whiteboard remain; the hidden tower leaves an empty path
   },
-  'tower dots: one per tower below zoom 120, in one fill': () => { const g = ctx(); hl.drawTowers(g, { towers: [[1, 1], [9, 9], [-3, 2]], towerColor: '#e00' }, view(30)); assert.deepStrictEqual(g.fills, [3]); },
-  'no tower dots from zoom 120 up, or with no towers': () => {
-    let g = ctx(); hl.drawTowers(g, { towers: [[1, 1]], towerColor: '#e00' }, view(120)); assert.strictEqual(g.fills.length, 0);
-    g = ctx(); hl.drawTowers(g, { towers: [], towerColor: '#e00' }, view(30)); assert.strictEqual(g.fills.length, 0);
-    g = ctx(); hl.drawTowers(g, null, view(30)); assert.strictEqual(g.fills.length, 0);
+  'markers: portals in one blue fill, then towers in one red fill on top, below zoom 120': () => {
+    const g = ctx(); hl.drawMarkers(g, { towers: [[1, 1], [9, 9]], portals: [[3, 3], [4, 4], [5, 5]], towerColor: '#e00', portalColor: '#26f' }, view(30));
+    assert.deepStrictEqual(g.fills, [3, 2]);   // portals first, towers drawn on top
+  },
+  'markers: a hovered portal with a known destination adds a line and a ring': () => {
+    const g = ctx(); hl.drawMarkers(g, { towers: [], portals: [[3, 3]], towerColor: '#e00', portalColor: '#26f', hover: { from: [3, 3], to: [50, 60] } }, view(30));
+    assert.ok(g.strokes >= 2);
+  },
+  'markers: tower lines join the clicked towers in order, one segment per step': () => {
+    const g = ctx(); hl.drawMarkers(g, { towers: [[1, 1], [5, 5], [9, 1]], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[1, 1], [5, 5], [9, 1]] }, view(30));
+    assert.ok(g.strokes >= 2);
+  },
+  'addToPath adds a tower, but not the same one twice in a row': () => {
+    assert.deepStrictEqual(hl.addToPath([[1, 1]], [5, 5]), [[1, 1], [5, 5]]);
+    assert.deepStrictEqual(hl.addToPath([[1, 1]], [1, 1]), [[1, 1]]);
+    assert.deepStrictEqual(hl.addToPath([], [2, 3]), [[2, 3]]);
+  },
+  'no markers from zoom 120 up, or with no data': () => {
+    let g = ctx(); hl.drawMarkers(g, { towers: [[1, 1]], portals: [[2, 2]], towerColor: '#e00', portalColor: '#26f' }, view(120)); assert.strictEqual(g.fills.length, 0);
+    g = ctx(); hl.drawMarkers(g, null, view(30)); assert.strictEqual(g.fills.length, 0);
+  },
+  'markerAt: the nearest marker within reach of the mouse, else null': () => {
+    const v = { b0: 0, b1: 0, s: 30 }, list = [{ kind: 'tower', gx: 1, gy: 1 }, { kind: 'portal', gx: 3, gy: 3 }];
+    assert.strictEqual(hl.markerAt(list, 46, 44, v).kind, 'tower');
+    assert.strictEqual(hl.markerAt(list, 104, 106, v).kind, 'portal');
+    assert.strictEqual(hl.markerAt(list, 300, 300, v), null);
   },
   'nothing at zoom 120 and up': () => { const g = ctx(); hl.drawFinds(g, data(false), view(130)); assert.strictEqual(g.texts + g.fills.length, 0); },
   'grid only from zoom 6, and only when switched on': () => {
