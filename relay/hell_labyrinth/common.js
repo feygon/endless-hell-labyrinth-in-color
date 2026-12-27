@@ -267,18 +267,19 @@
     }
     if (d.path && d.path.length > 1) {
       // Portal-to-portal segments in the portal blue; any segment touching a tower in the tower red.
-      var isPortal = {}, red = new Path2D(), blue = new Path2D(), all = new Path2D();
+      var isPortal = {}, red = new Path2D(), blue = new Path2D(), all = new Path2D(), reds = 0, blues = 0;
       (d.portals || []).forEach(function (c) { isPortal[c[0] + ',' + c[1]] = true; });
       for (var j = 1; j < d.path.length; j++) {
         var c0 = d.path[j - 1], c1 = d.path[j], q0 = at(c0), q1 = at(c1);
-        var seg = isPortal[c0[0] + ',' + c0[1]] && isPortal[c1[0] + ',' + c1[1]] ? blue : red;
+        var both = isPortal[c0[0] + ',' + c0[1]] && isPortal[c1[0] + ',' + c1[1]], seg = both ? blue : red;
+        if (both) blues++; else reds++;
         seg.moveTo(q0[0], q0[1]); seg.lineTo(q1[0], q1[1]);
         all.moveTo(q0[0], q0[1]); all.lineTo(q1[0], q1[1]);
       }
       g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(all);
       g.lineWidth = 3;
-      g.strokeStyle = d.towerColor; g.stroke(red);
-      g.strokeStyle = d.portalColor; g.stroke(blue);
+      if (reds) { g.strokeStyle = d.towerColor; g.stroke(red); }
+      if (blues) { g.strokeStyle = d.portalColor; g.stroke(blue); }
     }
     dots(d.portals, d.portalColor);
     dots(d.towers, d.towerColor);
