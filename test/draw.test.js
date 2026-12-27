@@ -10,7 +10,8 @@ function ctx() {
   ['setTransform', 'clearRect', 'save', 'restore', 'strokeText'].forEach(m => { c[m] = () => {}; });
   c.fillText = () => { c.texts++; };
   c.fill = p => { c.fills.push(p.n); };
-  c.stroke = () => { c.strokes++; };
+  c.styles = [];
+  c.stroke = () => { c.strokes++; c.styles.push(c.strokeStyle); };
   return c;
 }
 const view = s => ({ b0: 0, b1: 0, s: s, k: 1, w: 800, h: 600 });
@@ -37,6 +38,14 @@ module.exports = {
   'markers: tower lines join the clicked towers in order, one segment per step': () => {
     const g = ctx(); hl.drawMarkers(g, { towers: [[1, 1], [5, 5], [9, 1]], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[1, 1], [5, 5], [9, 1]] }, view(30));
     assert.ok(g.strokes >= 2);
+  },
+  'lines: portal-to-portal segments blue, tower and mixed segments red': () => {
+    const g = ctx();
+    hl.drawMarkers(g, { towers: [[1, 1]], portals: [[3, 3], [5, 5]], towerColor: '#e00', portalColor: '#26f', path: [[3, 3], [5, 5], [1, 1]] }, view(30));
+    assert.ok(g.styles.includes('#26f') && g.styles.includes('#e00'));
+    const h = ctx();
+    hl.drawMarkers(h, { towers: [[1, 1], [2, 2]], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[1, 1], [2, 2]] }, view(30));
+    assert.ok(!h.styles.includes('#26f'));
   },
   'addToPath adds a tower, but not the same one twice in a row': () => {
     assert.deepStrictEqual(hl.addToPath([[1, 1]], [5, 5]), [[1, 1], [5, 5]]);

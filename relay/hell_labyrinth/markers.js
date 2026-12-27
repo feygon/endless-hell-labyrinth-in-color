@@ -5,7 +5,7 @@
 // a tooltip (the tower's room, or the portal's room and destination) and, for a portal, a blue line to where it leads.
 // Clicking tower or portal dots joins them with red lines in click order, towers and portals in one path (saved in
 // this browser; Undo / Clear by the map).
-var BUILT_FOR = '1.4.18';
+var BUILT_FOR = '1.4.19';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;

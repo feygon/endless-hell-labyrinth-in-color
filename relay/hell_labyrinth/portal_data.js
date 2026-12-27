@@ -3,7 +3,7 @@
 // portals, with the Deep-Frozen Winter Library portal corrected from 498, 264 to 498, -267, where the map has it.
 // All 43 portals on the map as of 2026-12-27. Key "x,y" = the portal's room; value = [the destination's x, y, the
 // start room's initials, the destination room's initials].
-var BUILT_FOR = '1.4.18';
+var BUILT_FOR = '1.4.19';
 window.hl = window.hl || {};
 window.hl.PORTALS = {
   "-505,93": [545, 450, "BCO", "SAJ"],

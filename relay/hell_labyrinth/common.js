@@ -243,7 +243,7 @@
   };
 
   // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, and hover { from: [gx, gy], to: [gx, gy] }
-  // for a hovered portal with a known destination, and path: the towers the player joined, in click order. Big dots below zoom 120 (where the page draws no labels): towers
+  // for a hovered portal with a known destination, and path: the dots the player joined, in click order. Big dots below zoom 120 (where the page draws no labels): towers
   // in one red fill, portals in one blue fill; a hovered portal adds a line to its destination and a ring there.
   hl.drawMarkers = function (g, d, v) {
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -266,11 +266,19 @@
       g.strokeStyle = d.portalColor; g.lineWidth = 3; g.stroke(line); g.stroke(ring);
     }
     if (d.path && d.path.length > 1) {
-      var tl = new Path2D(), p0 = at(d.path[0]);
-      tl.moveTo(p0[0], p0[1]);
-      for (var j = 1; j < d.path.length; j++) { var pj = at(d.path[j]); tl.lineTo(pj[0], pj[1]); }
-      g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(tl);
-      g.strokeStyle = d.towerColor; g.lineWidth = 3; g.stroke(tl);
+      // Portal-to-portal segments in the portal blue; any segment touching a tower in the tower red.
+      var isPortal = {}, red = new Path2D(), blue = new Path2D(), all = new Path2D();
+      (d.portals || []).forEach(function (c) { isPortal[c[0] + ',' + c[1]] = true; });
+      for (var j = 1; j < d.path.length; j++) {
+        var c0 = d.path[j - 1], c1 = d.path[j], q0 = at(c0), q1 = at(c1);
+        var seg = isPortal[c0[0] + ',' + c0[1]] && isPortal[c1[0] + ',' + c1[1]] ? blue : red;
+        seg.moveTo(q0[0], q0[1]); seg.lineTo(q1[0], q1[1]);
+        all.moveTo(q0[0], q0[1]); all.lineTo(q1[0], q1[1]);
+      }
+      g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(all);
+      g.lineWidth = 3;
+      g.strokeStyle = d.towerColor; g.stroke(red);
+      g.strokeStyle = d.portalColor; g.stroke(blue);
     }
     dots(d.portals, d.portalColor);
     dots(d.towers, d.towerColor);
