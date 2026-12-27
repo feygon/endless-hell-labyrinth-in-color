@@ -1,8 +1,9 @@
 // Endless Hell Labyrinth - IN COLOR: where each portal ("A Tear in the World") leads, from the list players put
-// together on the community spreadsheet (not complete; 2026-12-27, plus the Pernicious Wasting Museum portal).
+// together on the community spreadsheet (not complete; 2026-12-27, plus the Pernicious Wasting Museum portal; the
+// Deep-Frozen Winter Library portal corrected from 498, 264 to 498, -267, where the map has it).
 // Key "x,y" = the portal's room; value = [the destination's x, y, the start room's initials, the destination room's
 // initials].
-var BUILT_FOR = '1.4.14';
+var BUILT_FOR = '1.4.16';
 window.hl = window.hl || {};
 window.hl.PORTALS = {
   "-505,93": [545, 450, "BCO", "SAJ"],
@@ -10,7 +11,7 @@ window.hl.PORTALS = {
   "-634,277": [390, 606, "CFI", "ADC"],
   "-109,-231": [347, 650, "CQA", "CTS"],
   "-62,60": [374, 645, "DAQ", "GZV"],
-  "498,264": [375, 592, "DWL", "GUL"],
+  "498,-267": [375, 592, "DWL", "GUL"],
   "-423,-288": [588, 305, "EGY", "HSP"],
   "-223,208": [558, 482, "EZF", "UXE"],
   "-259,267": [627, 331, "FCK", "IDF"],

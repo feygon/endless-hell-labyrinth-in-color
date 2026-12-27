@@ -4,7 +4,7 @@
 // a few rows a frame; where one leads comes from portal_data.js (players' list, not complete). Hovering a dot shows
 // a tooltip (the tower's room, or the portal's room and destination) and, for a portal, a blue line to where it leads.
 // Clicking tower dots joins them with red lines in click order (saved in this browser; Undo / Clear by the map).
-var BUILT_FOR = '1.4.14';
+var BUILT_FOR = '1.4.16';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -23,6 +23,11 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   })();
   function roomId(gx, gy) { return (gy + C) * N + gx + C; }
   function nameAt(gx, gy) { return hl.roomName(WORDS, ELN[c26elat(gx, gy)], c26roomcode(gx, gy)); }
+  // A room's name, position and element for a portal tooltip, e.g. "The Fiery Oven Jail (3, 4), Hot".
+  function placeText(gx, gy, fallback) {
+    var el = hl.elementName(c26elat(gx, gy));
+    return (nameAt(gx, gy) || fallback) + ' (' + gx + ', ' + gy + ')' + (el ? ', ' + el : '');
+  }
 
   // One step of the portal scan: a few rows of the map, the rooms whose point of interest is a portal.
   function scanStep() {
@@ -63,8 +68,8 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     } else {
       var dst = DEST[m.gx + ',' + m.gy];
       tip.appendChild(line('A Tear in the World', '#8ab4f8'));
-      tip.appendChild(line('in ' + (nameAt(m.gx, m.gy) || 'an unknown room') + ' (' + m.gx + ', ' + m.gy + ')'));
-      if (dst) tip.appendChild(line('leads to ' + (nameAt(dst[0], dst[1]) || dst[3].split('').join('.') + '.') + ' (' + dst[0] + ', ' + dst[1] + ')'));
+      tip.appendChild(line('in ' + placeText(m.gx, m.gy, 'an unknown room')));
+      if (dst) tip.appendChild(line('leads to ' + placeText(dst[0], dst[1], dst[3].split('').join('.') + '.')));
       else tip.appendChild(line('destination unknown (not on the players’ list yet)', '#9e9e9e'));
     }
     tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 14) + 'px'; tip.style.display = 'block';

@@ -9,6 +9,8 @@ module.exports = {
   'portal data: every community portal, keyed by its start': () => {
     assert.strictEqual(Object.keys(P).length, 42);
     assert.deepStrictEqual(P['-596,-372'], [357, 607, 'PWM', 'UOJ']);
+    assert.deepStrictEqual(P['498,-267'], [375, 592, 'DWL', 'GUL']);   // the players' list had 498, 264
+    assert.strictEqual(P['498,264'], undefined);
     assert.deepStrictEqual(P['-634,277'], [390, 606, 'CFI', 'ADC']);
     assert.deepStrictEqual(P['-105,-238'], [-109, -231, 'VOF', 'CQA']);
   },

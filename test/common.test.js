@@ -158,4 +158,10 @@ module.exports = {
     t.restore();
     assert.deepStrictEqual([a, b, c], ['The Bestial Angst Casino', 'The Arctic Avalanche Abattoir', '']);
   }
+  ,'elementName: the page element number as the master list names it': () => {
+    const t = load({ version: 1 });
+    const names = [0, 1, 2, 3, 4, 5, 6, 9].map(n => t.hl.elementName(n));
+    t.restore();
+    assert.deepStrictEqual(names, ['', 'Default', 'Hot', 'Cold', 'Stench', 'Spooky', 'Sleaze', '']);
+  }
 };

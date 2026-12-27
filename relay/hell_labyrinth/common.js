@@ -294,6 +294,9 @@
     return best;
   };
 
+  // An element as the room-word master list names it, from the page's element number (c26elat): "" for none.
+  hl.elementName = function (n) { return ['', 'Default', 'Hot', 'Cold', 'Stench', 'Spooky', 'Sleaze'][n] || ''; };
+
   // A room's name as the page builds it: its element's first and second word lists and the kind list, picked by the
   // three letters of its code; "" without a code.
   hl.roomName = function (words, el, code) {
