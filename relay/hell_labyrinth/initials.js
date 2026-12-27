@@ -9,7 +9,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.4.7';
+var BUILT_FOR = '1.4.8';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -46,6 +46,23 @@ function matches(list, letters) {
     });
 }
 
+// The map page's loading line while it is shown ("Loading...", or "Could not load the labyrinth: ..."), else "".
+function loadingLine(win) {
+  try {
+    var el = win.document.getElementById('loading');
+    if (!el || (el.style && el.style.display === 'none')) return '';
+    return String(el.textContent || '').replace(/\s+/g, ' ').trim();
+  } catch (e) { return ''; }
+}
+
+// Whether loadRooms stops waiting after tries quarter-seconds: at once if the copy says it could not load; after
+// 5 minutes while it is still loading (a first load after a reload downloads every room and can take minutes);
+// else after 60 seconds.
+function harvestGiveUp(tries, loading) {
+  if (/^Could not load/.test(loading || '')) return true;
+  return tries > (loading ? 1200 : 240);
+}
+
 // What the hidden copy of the map showed when its room list didn't arrive, for the report's timeout message.
 function harvestState(win, stage) {
   var doc;
@@ -61,6 +78,10 @@ function harvestState(win, stage) {
   var what = path.indexOf('crimbo26.php') >= 0
     ? '; map functions ' + (map ? 'yes' : 'no') + ', Accessible Mode link ' + (toggle ? 'yes' : 'no')
     : ', not the map';
+  var built = true;
+  try { built = !map || !!win.c26acc(); } catch (e) { built = false; }
+  var loading = loadingLine(win);
+  if (!built) what += ', list not built' + (loading ? ', its loading line: "' + loading + '"' : '');
   return where + what + '; stage ' + stage + (seen ? '; window ' + seen : '');
 }
 
@@ -122,7 +143,7 @@ function newestVeins(list, seen, per) {
   return groups;
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState };
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState, harvestGiveUp: harvestGiveUp };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -305,7 +326,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     } catch (e) {}
   }
 
-  // Calls then(data) with the rooms and tubs (see roomsIn), or then(null) after a minute. A fresh hidden
+  // Calls then(data) with the rooms and tubs (see roomsIn), or then(null) when it gives up (see harvestGiveUp). A fresh hidden
   // copy of the page builds the list each time: a page's own list keeps points of interest already used.
   // A copy that opens in accessible mode gives its list straight away; one that opens on the map switches.
   // The copy goes in host, the window the report is shown in (the popup, or the map page): a window
@@ -332,7 +353,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
         list = roomsIn(win);
         toggle.click(); // back to the map, so the remembered mode stays "map"
         stage = 2;
-      } else if (stage === 2 || ++tries > 240) {
+      } else if (stage === 2 || harvestGiveUp(++tries, loadingLine(win))) {
         clearInterval(wait);
         lastProblem = list ? '' : harvestState(frame.contentWindow, stage);
         frame.remove();

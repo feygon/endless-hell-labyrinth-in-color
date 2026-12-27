@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
-const { initialsOf, matches, splitSets, unusualSummary, newestVeins, harvestState } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
+const { initialsOf, matches, splitSets, unusualSummary, newestVeins, harvestState, harvestGiveUp } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
 
 const rooms = [
   { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '96, 173' },
@@ -19,6 +19,20 @@ module.exports = {
   'harvest state: the map without its lists': () => {
     const win = { location: { pathname: '/crimbo26.php' }, document: { title: 'The Hell Labyrinth', visibilityState: 'hidden', getElementById: () => ({}) }, c26acc: () => ({}) };
     assert.strictEqual(harvestState(win, 0), 'the hidden copy showed /crimbo26.php ("The Hell Labyrinth"); map functions yes, Accessible Mode link yes; stage 0; window hidden');
+  },
+  'harvest state: the map still loading says what its loading line shows': () => {
+    const loading = { textContent: 'Could not load the labyrinth: Failed to fetch', style: { display: '' } };
+    const win = { location: { pathname: '/crimbo26.php' }, document: { title: 'The Hell Labyrinth', visibilityState: 'visible', getElementById: (id) => id === 'loading' ? loading : ({}) }, c26acc: () => null };
+    assert.strictEqual(harvestState(win, 1), 'the hidden copy showed /crimbo26.php ("The Hell Labyrinth"); map functions yes, Accessible Mode link yes, list not built, its loading line: "Could not load the labyrinth: Failed to fetch"; stage 1; window visible');
+  },
+  'give up: 60 s normally, 5 min while the copy is still loading, at once when it failed': () => {
+    assert.strictEqual(harvestGiveUp(240, ''), false);
+    assert.strictEqual(harvestGiveUp(241, ''), true);
+    assert.strictEqual(harvestGiveUp(241, 'Generating the labyrinth…'), false);
+    assert.strictEqual(harvestGiveUp(1200, 'Generating the labyrinth…'), false);
+    assert.strictEqual(harvestGiveUp(1201, 'Generating the labyrinth…'), true);
+    assert.strictEqual(harvestGiveUp(3, 'Could not load the labyrinth: Failed to fetch'), true);
+    assert.strictEqual(harvestGiveUp(3, 'Could not load the maze: x'), true);
   },
   'harvest state: nothing loaded': () => {
     assert.strictEqual(harvestState(null, 0), 'the hidden copy never loaded; stage 0');
