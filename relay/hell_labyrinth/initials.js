@@ -9,7 +9,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.4.6';
+var BUILT_FOR = '1.4.7';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -44,6 +44,24 @@ function matches(list, letters) {
       if (a.name !== b.name) return a.name < b.name ? -1 : 1;
       return a.distance - b.distance;
     });
+}
+
+// What the hidden copy of the map showed when its room list didn't arrive, for the report's timeout message.
+function harvestState(win, stage) {
+  var doc;
+  try { doc = win && win.document; } catch (e) { doc = null; }
+  if (!doc) return 'the hidden copy never loaded; stage ' + stage;
+  var path = '', title = '', map = false, toggle = false, seen = '';
+  try { path = win.location.pathname; } catch (e) { path = '?'; }
+  try { title = doc.title; } catch (e) { title = '?'; }
+  try { map = typeof win.c26acc === 'function'; } catch (e) { map = false; }
+  try { toggle = !!doc.getElementById('acctoggle'); } catch (e) { toggle = false; }
+  try { seen = doc.visibilityState || ''; } catch (e) { seen = ''; }
+  var where = 'the hidden copy showed ' + path + ' ("' + title + '")';
+  var what = path.indexOf('crimbo26.php') >= 0
+    ? '; map functions ' + (map ? 'yes' : 'no') + ', Accessible Mode link ' + (toggle ? 'yes' : 'no')
+    : ', not the map';
+  return where + what + '; stage ' + stage + (seen ? '; window ' + seen : '');
 }
 
 // Letter sets typed in the report: only sets of three different letters can match a room (a room's three words
@@ -104,7 +122,7 @@ function newestVeins(list, seen, per) {
   return groups;
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins };
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -292,6 +310,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   // A copy that opens in accessible mode gives its list straight away; one that opens on the map switches.
   // The copy goes in host, the window the report is shown in (the popup, or the map page): a window
   // behind the popup counts as hidden to the browser, which slows or stops the copy's map from loading.
+  var lastProblem = '';   // why the last loadRooms gave up, for the report
   function loadRooms(then, host) {
     var hostWin = host || window;
     var frame = hostWin.document.createElement('iframe');
@@ -315,6 +334,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
         stage = 2;
       } else if (stage === 2 || ++tries > 240) {
         clearInterval(wait);
+        lastProblem = list ? '' : harvestState(frame.contentWindow, stage);
         frame.remove();
         then(list);
       }
@@ -456,6 +476,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     if (!data) {
       root.appendChild(element(doc, 'p', 'Could not get the room list: the labyrinth map did not load in time.'
         + ' Try the Initials link (next to Accessible Mode) again.'));
+      if (lastProblem) root.appendChild(element(doc, 'p', 'What happened: ' + lastProblem + '.'));
       return;
     }
     var list = data.rooms;

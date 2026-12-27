@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
-const { initialsOf, matches, splitSets, unusualSummary, newestVeins } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
+const { initialsOf, matches, splitSets, unusualSummary, newestVeins, harvestState } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
 
 const rooms = [
   { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '96, 173' },
@@ -12,6 +12,17 @@ const rooms = [
 ];
 
 module.exports = {
+  'harvest state: a choice page instead of the map': () => {
+    const win = { location: { pathname: '/choice.php' }, document: { title: 'Kingdom of Loathing', visibilityState: 'visible', getElementById: () => null } };
+    assert.strictEqual(harvestState(win, 1), 'the hidden copy showed /choice.php ("Kingdom of Loathing"), not the map; stage 1; window visible');
+  },
+  'harvest state: the map without its lists': () => {
+    const win = { location: { pathname: '/crimbo26.php' }, document: { title: 'The Hell Labyrinth', visibilityState: 'hidden', getElementById: () => ({}) }, c26acc: () => ({}) };
+    assert.strictEqual(harvestState(win, 0), 'the hidden copy showed /crimbo26.php ("The Hell Labyrinth"); map functions yes, Accessible Mode link yes; stage 0; window hidden');
+  },
+  'harvest state: nothing loaded': () => {
+    assert.strictEqual(harvestState(null, 0), 'the hidden copy never loaded; stage 0');
+  },
   'initials of a room name': () => assert.strictEqual(initialsOf('The Gas-Fired Napalm Orphanage (1)'), 'GNO'),
   'matches any order of the letters': () => {
     const hits = matches(rooms, 'ONG');
