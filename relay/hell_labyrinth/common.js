@@ -198,6 +198,12 @@
     if (d.parts.ticks) g.stroke(ticks);
   };
 
+  // Every guard tower's map position, defeated ones included, from the page's tower table (c26locked().towers:
+  // room number -> [guarding tower, defeated flag]); a room number i is (gy + 666) * 1333 + gx + 666.
+  hl.towerCells = function (table) {
+    return Object.keys(table || {}).map(function (k) { var i = +k; return [i % 1333 - 666, Math.floor(i / 1333) - 666]; });
+  };
+
   // Finds data d: items as [text, color, gx, gy] (hidden kinds already left out), digs as [gx, gy], digColor,
   // towers as [gx, gy], towerColor, reddots, glowDoors (the outline's glow marks doors below zoom 40).
   // Text at zoom 40-120; dots and specks below, batched into one path per color.

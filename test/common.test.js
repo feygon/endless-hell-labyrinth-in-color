@@ -139,4 +139,16 @@ module.exports = {
     t.restore();
     assert.strictEqual(hidden, false);
   }
+  ,'towerCells turns the page tower table into map positions, defeated towers included': () => {
+    const t = load({ version: 1 });
+    const cells = t.hl.towerCells({ '880422': [0, 1], '696936': [0, 0], '884468': [5, 1] });
+    t.restore();
+    assert.deepStrictEqual(cells.map(String).sort(), ['-24,-6', '23,-3', '444,-144']);
+  },
+  'towerCells of nothing is empty': () => {
+    const t = load({ version: 1 });
+    const a = t.hl.towerCells(null), b = t.hl.towerCells({});
+    t.restore();
+    assert.deepStrictEqual([a, b], [[], []]);
+  }
 };
