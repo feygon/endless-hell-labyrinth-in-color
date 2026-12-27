@@ -3,7 +3,8 @@
 import <hell_labyrinth/hell_labyrinth_lib.ash>
 
 string[string] HL_LABELS = {
-	"outline": "Outline", "outline.ticks": "Door ticks", "outline.glow": "Door glow", "outline.close": "Outline at zoom 40 and up", "outline.grid": "Grid (lighter red lines between dug rooms; not when zoomed out far)",
+	"outline": "Outline", "outline.ticks": "Door ticks", "outline.glow": "Door glow", "outline.close": "Outline at zoom 40 and up",
+	"grid": "Grid (lighter red lines between dug rooms; not when zoomed out far)",
 	"colors": "Element colors in accessible mode",
 	"finds": "Colored finds",
 	"zoomed": "Finds when zoomed out", "zoomed.reddots": "Big red dots for unusual finds",

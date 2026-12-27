@@ -53,9 +53,10 @@ string hl_head_scripts(boolean show_now) {
 // The scripts for the end of the page: the other features, the player's extra scripts, then the ready event.
 string hl_body_scripts() {
 	string out = "";
-	foreach i, feature in split_string("zoomed outline colors initials", " ") {
+	foreach i, feature in split_string("zoomed colors initials", " ") {
 		if (hl_is_on(feature)) out += hl_script_tag(feature + ".js");
 	}
+	if (hl_is_on("outline") || hl_is_on("grid")) out += hl_script_tag("outline.js");
 	if (hl_is_on("portals")) out += hl_script_tag("portal_data.js");
 	if (hl_is_on("towers") || hl_is_on("portals")) out += hl_script_tag("markers.js");
 	foreach i, name in split_string(get_property(hl_pref("extraJs")), " ") {

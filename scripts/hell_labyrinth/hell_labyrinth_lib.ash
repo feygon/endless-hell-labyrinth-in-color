@@ -3,11 +3,12 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.4.12";
+string HL_VERSION = "1.4.13";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
-	"outline", "outline.ticks", "outline.glow", "outline.close", "outline.grid",
+	"outline", "outline.ticks", "outline.glow", "outline.close",
+	"grid",
 	"colors",
 	"finds",
 	"zoomed", "zoomed.reddots", "zoomed.digthrough",
@@ -29,7 +30,15 @@ string hl_pref(string name) {
 }
 
 // Switches that are off until switched on (every other switch is on unless "false").
-boolean[string] HL_OFF_BY_DEFAULT = $strings[outline.grid];
+boolean[string] HL_OFF_BY_DEFAULT = $strings[grid];
+
+// The grid was a part of the outline (outline.grid) before 1.4.13; an old setting moves to "grid" once.
+void hl_move_old_grid() {
+	string old = get_property(hl_pref("outline.grid"));
+	if (old == "") return;
+	if (get_property(hl_pref("grid")) == "") set_property(hl_pref("grid"), old);
+	remove_property(hl_pref("outline.grid"));
+}
 
 boolean hl_is_on(string name) {
 	int dot = index_of(name, ".");
@@ -109,14 +118,15 @@ void hl_apply_kinds_form(string[string] fields);
 
 // The settings object the map page receives: every value resolved, parts already combined with their feature.
 string hl_settings_json(boolean show_now) {
+	hl_move_old_grid();
 	string extra = "";
 	foreach i, set in hl_valid_sets(get_property(hl_pref("initials.extra"))) {
 		extra += (extra == "" ? "" : ", ") + "\"" + set + "\"";
 	}
 	return "{\"version\": \"" + HL_VERSION + "\""
 		+ ", \"outline\": {" + hl_json_bool("on", hl_is_on("outline")) + ", " + hl_json_bool("ticks", hl_is_on("outline.ticks"))
-		+ ", " + hl_json_bool("glow", hl_is_on("outline.glow")) + ", " + hl_json_bool("close", hl_is_on("outline.close"))
-		+ ", " + hl_json_bool("grid", hl_is_on("outline.grid")) + "}"
+		+ ", " + hl_json_bool("glow", hl_is_on("outline.glow")) + ", " + hl_json_bool("close", hl_is_on("outline.close")) + "}"
+		+ ", \"grid\": {" + hl_json_bool("on", hl_is_on("grid")) + "}"
 		+ ", \"colors\": {" + hl_json_bool("on", hl_is_on("colors")) + "}"
 		+ ", \"finds\": {" + hl_json_bool("on", hl_is_on("finds"))
 		+ ", " + hl_json_bool("giantVeinUsed", get_property("_hellLabyrinth.giantVeinUsed") == "true") + ", " + hl_kinds_json() + "}"
@@ -266,7 +276,7 @@ string hl_cli_help_html() {
 		+ "hell_labyrinth hello                     tell the author you're using it: one short kmail, once\n"
 		+ "hell_labyrinth uninstall [&lt;reason&gt;]      remove the package; with a reason, first kmails it to the author\n\n"
 		+ "Features and parts:\n"
-		+ "  outline   outline.ticks   outline.glow   outline.close   outline.grid\n"
+		+ "  outline   outline.ticks   outline.glow   outline.close   grid\n"
 		+ "  colors    finds    links\n"
 		+ "  zoomed    zoomed.reddots   zoomed.digthrough   towers   portals\n"
 		+ "  initials  initials.farthest   initials.unusual   initials.autoopen\n\n"

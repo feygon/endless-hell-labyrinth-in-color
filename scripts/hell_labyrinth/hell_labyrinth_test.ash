@@ -93,10 +93,10 @@ void test_switches() {
 	check("switch list", count(HL_SWITCHES) == 17);
 	check("portals switch, on by default, in the settings", hl_switch_listed("portals") && hl_is_on("portals") && contains_text(hl_settings_json(false), "\"portals\": {\"on\": true}"));
 	check("towers switch, on by default, in the settings", hl_switch_listed("towers") && hl_is_on("towers") && contains_text(hl_settings_json(false), "\"towers\": {\"on\": true}"));
-	check("version 1.4.12 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.4.12\""));
-	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.4.12: too slow on my laptop");
+	check("version 1.4.13 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.4.13\""));
+	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.4.13: too slow on my laptop");
 	check("uninstall text without a reason", hl_uninstall_text("   ") == "");
-	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.4.12: bad git delete x  y");
+	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.4.13: bad git delete x  y");
 	string long_reason = "";
 	for i from 1 to 500 long_reason += "x";
 	check("uninstall reason capped", length(hl_uninstall_text(long_reason)) <= 260);
@@ -190,14 +190,21 @@ void test_kinds() {
 
 void test_grid_default() {
 	string[string] saved = hl_saved_prefs();
+	string old_grid = get_property(hl_pref("outline.grid"));
 	foreach i, name in HL_SWITCHES set_property(hl_pref(name), "");
-	check("grid is off until switched on", !hl_is_on("outline.grid") && hl_is_on("outline.glow"));
-	check("grid off in the settings object", contains_text(hl_settings_json(false), "\"grid\": false"));
-	set_property(hl_pref("outline.grid"), "true");
-	check("grid on when switched on", hl_is_on("outline.grid") && contains_text(hl_settings_json(false), "\"grid\": true"));
+	set_property(hl_pref("outline.grid"), "");
+	check("grid is off until switched on", !hl_is_on("grid") && hl_is_on("outline.glow"));
+	check("grid off in the settings object", contains_text(hl_settings_json(false), "\"grid\": {\"on\": false}"));
+	set_property(hl_pref("grid"), "true");
+	check("grid on when switched on", hl_is_on("grid") && contains_text(hl_settings_json(false), "\"grid\": {\"on\": true}"));
 	set_property(hl_pref("outline"), "false");
-	check("grid off with the outline off", !hl_is_on("outline.grid"));
+	check("grid stays on with the outline off", hl_is_on("grid") && contains_text(hl_settings_json(false), "\"outline\": {\"on\": false"));
+	set_property(hl_pref("grid"), "");
+	set_property(hl_pref("outline.grid"), "true");
+	hl_settings_json(false);
+	check("an old outline.grid setting moves to grid", hl_is_on("grid") && get_property(hl_pref("outline.grid")) == "");
 	hl_restore_prefs(saved);
+	set_property(hl_pref("outline.grid"), old_grid);
 }
 
 void main() {

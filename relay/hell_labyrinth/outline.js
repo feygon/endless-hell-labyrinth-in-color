@@ -7,18 +7,19 @@
 //            least 100 rooms, and every smaller pocket inside the shape that has a "Dig through" on its border.
 //            A pocket with no "Dig through" is a plain void and gets nothing.
 //   Zooms:   below 40, wall, ticks and glow; at 40 and up (outline.close), wall and ticks, no glow.
-//   Grid:    (outline.grid, off unless switched on) lighter red lines on every side two open rooms share,
-//            where rooms are at least 6 px across.
+//   Grid:    (its own switch, "grid", off unless switched on; works with the outline off) lighter red lines on
+//            every side two open rooms share, where rooms are at least 6 px across. With the outline off, only the
+//            grid is built: no hull, no door checks.
 //   Doors:   c26frontierdoors(gx, gy)[0] on a closed room is a mask of the open rooms with a door into it:
 //            1 north (gy - 1), 2 east (gx + 1), 4 south (gy + 1), 8 west (gx - 1). It is slow (about 0.7 s
 //            over the whole frontier), so the rooms are checked a few hundred per frame.
 // The outline is rebuilt every 30 seconds (every second while the map data is still arriving, until the count
 // of open rooms holds still); the last one stays on screen meanwhile. It is drawn on its own canvas under the dots, which ignores clicks, by hl.drawOutline (common.js), on a worker thread where the browser allows it.
-var BUILT_FOR = '1.4.12';
+var BUILT_FOR = '1.4.13';
 
 hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoors'], function () {
   if (hl.isHiddenCopy()) return;
-  var parts = hl.settings().outline;
+  var parts = hl.settings().outline, walls = !!parts.on, gridOn = !!(hl.settings().grid && hl.settings().grid.on);
   var ROW = 1332, OFFSET = 667, SIZE = 1332, EVERY = 30000, CHECKS_PER_FRAME = 300, HOLE_MIN = 100;
 
   var layer = null, built = false, builtAt = -EVERY, job = null, lastCount = -1, steady = false;
@@ -38,6 +39,7 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
     // The map data arrives in parts: rebuild every second until the count of open rooms stops changing.
     steady = count === lastCount;
     lastCount = count;
+    if (!walls) return { open: open, areas: null, frontier: [], next: 0, doors: null, box: [x0, y0, x1, y1] };
     var areas = hl.hullAreas(open, SIZE, HOLE_MIN);
     return { open: open, areas: areas, frontier: areas.frontier, next: 0, doors: new Uint8Array(SIZE * SIZE),
       box: [x0, y0, x1, y1] };
@@ -55,7 +57,7 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
 
   // The walls as one path, and the gaps, from a finished job, in room units.
   function finishJob(j) {
-    var e = hl.hullEdges(j.open, j.areas, j.doors, SIZE, j.box), wl = [[], [], [], []], gl = [];
+    var e = walls ? hl.hullEdges(j.open, j.areas, j.doors, SIZE, j.box) : { walls: [], gaps: [] }, wl = [[], [], [], []], gl = [];
     e.walls.forEach(function (w) { wl[w[4]].push(w[0] - OFFSET, w[1] - OFFSET, w[2] - OFFSET, w[3] - OFFSET); });
     e.gaps.forEach(function (w) { gl.push(w[0] - OFFSET, w[1] - OFFSET, w[2] - OFFSET, w[3] - OFFSET); });
     built = true;
@@ -65,12 +67,11 @@ hl.start('outline.js', BUILT_FOR, ['c26roominfo', 'c26roombox', 'c26frontierdoor
       var fi = j.frontier[f];
       if (j.doors[fi]) digs.push([fi % SIZE - OFFSET, Math.floor(fi / SIZE) - OFFSET]);
     }
-    hl.doorRooms = digs;
-    hl.doorRoomsAt = Date.now();
+    if (walls) { hl.doorRooms = digs; hl.doorRoomsAt = Date.now(); }
     if (!layer) layer = hl.layer('outline', 4, hl.drawOutline);
     var grid = [];
-    if (parts.grid && typeof hl.gridRuns === 'function') hl.gridRuns(j.open, SIZE, j.box).forEach(function (r) { grid.push(r[0] - OFFSET, r[1] - OFFSET, r[2] - OFFSET, r[3] - OFFSET); });
-    layer.data({ walls: wl, gaps: gl, grid: grid, parts: { glow: !!parts.glow, ticks: !!parts.ticks, close: !!parts.close, grid: !!parts.grid } });
+    if (gridOn && typeof hl.gridRuns === 'function') hl.gridRuns(j.open, SIZE, j.box).forEach(function (r) { grid.push(r[0] - OFFSET, r[1] - OFFSET, r[2] - OFFSET, r[3] - OFFSET); });
+    layer.data({ walls: walls ? wl : null, gaps: gl, grid: grid, parts: { glow: !!parts.glow, ticks: !!parts.ticks, close: !!parts.close, grid: gridOn } });
   }
 
   function frame(now) {
