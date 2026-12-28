@@ -9,7 +9,7 @@
 // where it leads. A closed loop among the lines gets a white circle at the centre of its area: a tower dot's size when
 // the whole map fits on screen, fixed to the map so it grows as the map zooms in, and drawn at every zoom (also at
 // 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
-var BUILT_FOR = '1.4.24';
+var BUILT_FOR = '1.4.25';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;

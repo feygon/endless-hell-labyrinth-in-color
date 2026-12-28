@@ -3,7 +3,7 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.4.24";
+string HL_VERSION = "1.4.25";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
@@ -23,6 +23,11 @@ string hl_colored_title() {
 	string word = "COLOR", out = "";
 	for i from 0 to 4 out += "<span style=\"color:" + colors[i] + "\">" + substring(word, i, i + 1) + "</span>";
 	return "Endless Hell Labyrinth - IN " + out;
+}
+
+// A button-styled link from the settings page to the labyrinth map.
+string hl_map_link() {
+	return "<a class=\"go\" href=\"crimbo26.php\">To The Endless Hell Labyrinth</a>";
 }
 
 string hl_pref(string name) {

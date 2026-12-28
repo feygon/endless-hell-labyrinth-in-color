@@ -36,7 +36,7 @@ string hl_settings_form(string message) {
 	string letters = hl_letters_from_name(my_name());
 	string out = "<form method=\"post\" action=\"relay_HellLabyrinth.ash\">"
 		+ "<input type=\"hidden\" name=\"pwd\" value=\"" + my_hash() + "\">"
-		+ "<h1>" + hl_colored_title() + " <button type=\"submit\" name=\"save\" value=\"1\">Save</button></h1>";
+		+ "<h1>" + hl_colored_title() + " <button type=\"submit\" name=\"save\" value=\"1\">Save</button> " + hl_map_link() + "</h1>";
 	out += "<p class=\"msg\" id=\"hl_note\" aria-live=\"polite\">" + hl_html(message) + "</p>";
 	foreach i, name in HL_SWITCHES {
 		out += hl_checkbox(name);
@@ -117,6 +117,8 @@ void main() {
 		+ ".kinds { margin-left: 2em; border-collapse: collapse; } .kinds td, .kinds th { padding: 2px 10px; text-align: left; }"
 		+ "input[type=text] { background: #333; color: #eee; border: 1px solid #666; }"
 		+ "button { background: #555; color: #eee; border: 1px solid #888; padding: 2px 10px; }"
+		+ "a.go { font-size: 14px; font-weight: normal; background: #2a4a7a; color: #eee; border: 1px solid #888; padding: 3px 10px; text-decoration: none; }"
+		+ "a.go:hover, a.go:focus { background: #3a5f99; }"
 		+ "code { color: #ffd27f; } pre { background: #262626; border: 1px solid #555; padding: 8px; overflow-x: auto; }</style></head><body>"
 		+ hl_settings_form(message) + hl_legend() + hl_page_script() + "</body></html>");
 }
