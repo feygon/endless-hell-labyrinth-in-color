@@ -2,7 +2,9 @@
 // under the Gem Vein and Giant Vein of Gems groups of the points of interest, in their element's color, with the
 // element as the link's title; Default rooms keep the page's own color. The page builds the lists when accessible
 // mode opens (and on each switch, and when a group is expanded), so new links are colored as they appear.
-var BUILT_FOR = '1.5.3';
+// The "Hellish Area to Fight" list folds: a button in its heading hides or shows it, and the choice is kept in this
+// browser, so the list comes back folded after a fight or a choice adventure.
+var BUILT_FOR = '1.5.5';
 
 hl.start('colors.js', BUILT_FOR, [], function () {
   // The expandable groups whose links are rooms with a vein; each button names its list in aria-controls.
@@ -94,6 +96,33 @@ hl.start('colors.js', BUILT_FOR, [], function () {
     pending = true;
     setTimeout(function () { pending = false; colorLinks(); trackVeins(); }, 100);
   }).observe(document.documentElement, { childList: true, subtree: true });
+  // A Hide/Show button in the "Hellish Area to Fight" heading; folded or not is remembered (localStorage).
+  function foldFightList() {
+    if (hl.isHiddenCopy()) return;
+    var head = document.getElementById('accfighth'), list = document.getElementById('accfight');
+    if (!head || !list || document.getElementById('hlfightfold')) return;
+    var KEY = 'hellLabyrinth.fightFolded', button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'hlfightfold';
+    button.setAttribute('aria-controls', 'accfight');
+    button.style.cssText = 'margin-left:10px;font-size:12px;vertical-align:middle;cursor:pointer';
+    function show(folded) {
+      list.style.display = folded ? 'none' : '';
+      button.textContent = folded ? '\u25b8 Show list' : '\u25be Hide list';
+      button.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    }
+    button.addEventListener('click', function () {
+      var folded = list.style.display !== 'none';
+      try { localStorage.setItem(KEY, folded ? '1' : '0'); } catch (e) {}
+      show(folded);
+    });
+    head.appendChild(button);
+    var saved = false;
+    try { saved = localStorage.getItem(KEY) === '1'; } catch (e) {}
+    show(saved);
+  }
+
+  foldFightList();
   colorLinks();
   trackVeins();
 });

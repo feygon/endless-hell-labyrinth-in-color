@@ -9,7 +9,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.5.3';
+var BUILT_FOR = '1.5.5';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -708,19 +708,20 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       if (i) row.appendChild(document.createTextNode(' \u00b7 '));
       row.appendChild(bookmarkletLink(document, b));
     });
-    var note = element(document, 'span', ' (right-click a link, Copy link address, and paste it as a new bookmark\u2019s URL; run Install gem words once per browser first)');
+    var note = element(document, 'span', ' (right-click a link, Copy link address, and paste it as a new bookmark\u2019s URL; run Install gem words once per browser first.'
+      + ' Execute works on the list you have open: open a list, such as a Pile of gems, and sort it with Sort & Color first, and Execute clicks the first entry in it)');
     note.style.opacity = '0.75';
     row.appendChild(note);
-    // A second line whose links run when clicked, on this page.
+    // A second line whose links run when clicked, on this page: all but Execute, which takes two clicks in a row while
+    // the page moves on to the room, so it only works as a bookmark.
     var runRow = element(document, 'p');
     runRow.id = 'hlbookmarkletsrun';
     runRow.appendChild(element(document, 'b', 'Run them here: '));
-    BOOKMARKLETS.forEach(function (b, i) {
+    BOOKMARKLETS.filter(function (b) { return b[1] !== 'Execute'; }).forEach(function (b, i) {
       if (i) runRow.appendChild(document.createTextNode(' \u00b7 '));
       runRow.appendChild(bookmarkletLink(document, b, true));
     });
-    var runNote = element(document, 'span', ' (click to run. Execute works on the list you have open: open a list, such as a Pile of'
-      + ' gems, and sort it with Sort & Color first, and Execute clicks the first entry in it)');
+    var runNote = element(document, 'span', ' (click to run)');
     runNote.style.opacity = '0.75';
     runRow.appendChild(runNote);
     acc.insertBefore(row, intro ? intro.nextSibling : acc.firstChild);
