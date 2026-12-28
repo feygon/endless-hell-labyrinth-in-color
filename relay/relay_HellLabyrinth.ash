@@ -102,6 +102,13 @@ string hl_page_script() {
 void main() {
 	string[string] fields = form_fields();
 	string message = "";
+	// The map's "Turn this off" button: switches off towers and portals, nothing else.
+	if (fields contains "off") {
+		if (fields["pwd"] != my_hash()) { write("Not changed: the request didn't come from the map."); return; }
+		foreach i, name in hl_page_off_names(fields["off"]) set_property(hl_pref(name), "false");
+		write("OK");
+		return;
+	}
 	if (fields contains "save") {
 		if (fields["pwd"] != my_hash()) {
 			message = "Not saved: the request didn't come from this page.";

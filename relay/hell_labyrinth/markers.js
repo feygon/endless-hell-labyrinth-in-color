@@ -9,8 +9,9 @@
 // where it leads. The first closed loop among the lines gets a white circle at the average of its outer convex hull's
 // corners: a tower dot's size when the whole map fits on screen, fixed to the map so it grows as the map zooms in,
 // and drawn at every zoom (also at 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
-// The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser).
-var BUILT_FOR = '1.5.1';
+// The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser). "Turn this
+// off" switches towers and portals off in KoLmafia and clears the lines, the Undo stack, the dots and the toolbar.
+var BUILT_FOR = '1.5.2';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -127,12 +128,13 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   var bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;z-index:30;display:none;background:#1a1a1a;color:#dcdcdc;border:1px solid #666;'
     + 'padding:3px 6px;font:12px Arial,sans-serif';
-  var showRow = document.createElement('div'), lineRow = document.createElement('div');
+  var showRow = document.createElement('div'), lineRow = document.createElement('div'), offRow = document.createElement('div');
   // One narrow column at the map's left edge: a label, then its buttons one per line.
   lineRow.style.marginTop = '6px';
   showRow.appendChild(document.createTextNode('Show:'));
   lineRow.appendChild(document.createTextNode('Lines:'));
-  bar.appendChild(showRow); bar.appendChild(lineRow);
+  offRow.style.marginTop = '6px';
+  bar.appendChild(showRow); bar.appendChild(lineRow); bar.appendChild(offRow);
   function button(text, fn, row) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
     b.style.cssText = 'display:block;width:100%;margin-top:3px;text-align:left;background:#333;color:#dcdcdc;border:1px solid #666;cursor:pointer';
@@ -189,6 +191,19 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     destButton.style.background = showDests ? '#1e3a6e' : '#333';
   }
   showDestButton();
+  // Turn this off: towers and portals off in KoLmafia (the settings page turns them back on), and nothing left here.
+  var offButton = button('Turn this off', function () {
+    showTowers = showPortals = false; towers = []; portals = []; scan = null; hover = null;
+    showDests = false; shownElements = [];
+    try { localStorage.setItem(DESTS_KEY, '0'); localStorage.setItem(SHOW_KEY, '[]'); } catch (e) {}
+    showDestButton(); showShownButtons();
+    saveLines({ segs: [], end: null });
+    var body = new URLSearchParams();
+    body.set('off', 'towers portals'); body.set('pwd', window.hellLabyrinthPwd || '');
+    fetch('/relay_HellLabyrinth.ash', { method: 'POST', body: body, credentials: 'same-origin' }).catch(function () {});
+  }, offRow);
+  offButton.style.borderColor = '#c0392b';
+  offButton.title = 'Turns off the tower and portal dots (in the HellLabyrinth settings too) and clears your lines';
   document.body.appendChild(bar);
   // Where the mouse went down on the map: a click that ends a drag (panning the map) is not a click on a dot or line.
   var down = null;
@@ -221,6 +236,7 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     bar.style.display = rows.bar ? 'block' : 'none';
     showRow.style.display = rows.show ? 'block' : 'none';
     lineRow.style.display = rows.lines ? 'block' : 'none';
+    offRow.style.display = rows.bar ? 'block' : 'none';
     bar.style.left = (rr.left + 8) + 'px'; bar.style.top = (rr.top + 8) + 'px';
     layer.view(layer.place(map, c26roombox(ROOM_00)));
   }, function () { if (layer) layer.remove(); tip.remove(); bar.remove(); });
