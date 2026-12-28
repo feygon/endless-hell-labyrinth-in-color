@@ -9,7 +9,8 @@
 // where it leads. A closed loop among the lines gets a white circle at the centre of its area: a tower dot's size when
 // the whole map fits on screen, fixed to the map so it grows as the map zooms in, and drawn at every zoom (also at
 // 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
-var BUILT_FOR = '1.4.25';
+// The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser).
+var BUILT_FOR = '1.4.26';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -19,12 +20,15 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   var DEST = window.hl.PORTALS || {}, PORTAL_COLOR = '#2a6df4';
   // Lines are kept under LINES_KEY; the 1.4.23 path under OLD_PATH_KEY is read once to start them and left as it was.
   var LINES_KEY = 'hellLabyrinth.lines', OLD_PATH_KEY = 'hellLabyrinth.towerPath', DESTS_KEY = 'hellLabyrinth.lineDestinations';
+  var SHOW_KEY = 'hellLabyrinth.dotElements', shownElements = [];
   var lines = { segs: [], end: null }, showDests = false;
   try {
     var saved = JSON.parse(localStorage.getItem(LINES_KEY));
     if (saved && Array.isArray(saved.segs)) lines = { segs: saved.segs, end: saved.end || null };
     else lines = hl.linesFromPath(JSON.parse(localStorage.getItem(OLD_PATH_KEY)));
     showDests = localStorage.getItem(DESTS_KEY) === '1';
+    var el = JSON.parse(localStorage.getItem(SHOW_KEY));
+    if (Array.isArray(el)) shownElements = el.filter(function (n) { return n >= 1 && n <= 6; });
   } catch (e) { lines = { segs: [], end: null }; }
   var layer = null, towers = [], portals = [], scan = null, scannedAt = -RESCAN, towersAt = -TOWERS_EVERY, sent = '', hover = null, hoverLine = -1;
 
@@ -52,10 +56,14 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     if (scan.gy > C) { portals = scan.found; scan = null; }
   }
 
+  // The tower and portal dots shown: switched on, and in rooms of the chosen elements.
+  function elementAt(c) { return c26elat(c[0], c[1]); }
+  function shownTowers() { return showTowers ? hl.byElement(towers, elementAt, shownElements) : []; }
+  function shownPortals() { return showPortals ? hl.byElement(portals, elementAt, shownElements) : []; }
   function list() {
     var out = [];
-    if (showTowers) towers.forEach(function (t) { out.push({ kind: 'tower', gx: t[0], gy: t[1] }); });
-    if (showPortals) portals.forEach(function (p) { out.push({ kind: 'portal', gx: p[0], gy: p[1] }); });
+    shownTowers().forEach(function (t) { out.push({ kind: 'tower', gx: t[0], gy: t[1] }); });
+    shownPortals().forEach(function (p) { out.push({ kind: 'portal', gx: p[0], gy: p[1] }); });
     return out;
   }
   // The ring's radius in rooms: a tower dot's 9 px at the zoom where the whole map fits on screen.
@@ -68,7 +76,7 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   }
   function send() {
     var h = hover && hover.kind === 'portal' && DEST[hover.gx + ',' + hover.gy];
-    var d = { towers: showTowers ? towers : [], portals: showPortals ? portals : [], towerColor: hl.kindColor('towers'),
+    var d = { towers: shownTowers(), portals: shownPortals(), allPortals: portals, towerColor: hl.kindColor('towers'),
       portalColor: PORTAL_COLOR, segs: lines.segs, end: lines.end, hoverLine: hoverLine, dests: showDests ? hl.destLines(lines.segs, DEST) : [],
       hullR: hullRadius(), hover: h ? { from: [hover.gx, hover.gy], to: [h[0], h[1]] } : null };
     var key = JSON.stringify(d);
@@ -119,14 +127,48 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   var bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;z-index:30;display:none;background:#1a1a1a;color:#dcdcdc;border:1px solid #666;'
     + 'padding:3px 6px;font:12px Arial,sans-serif';
-  bar.appendChild(document.createTextNode('Lines: '));
-  function button(text, fn) {
+  var showRow = document.createElement('div'), lineRow = document.createElement('div');
+  lineRow.style.marginTop = '3px';
+  showRow.appendChild(document.createTextNode('Show: '));
+  lineRow.appendChild(document.createTextNode('Lines: '));
+  bar.appendChild(showRow); bar.appendChild(lineRow);
+  function button(text, fn, row) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
     b.style.cssText = 'margin-left:4px;background:#333;color:#dcdcdc;border:1px solid #666;cursor:pointer';
     b.addEventListener('click', function (ev) { ev.stopPropagation(); fn(); });
-    bar.appendChild(b);
+    (row || lineRow).appendChild(b);
     return b;
   }
+  // Show: All, then one toggle per element, in that element's color (brighter shades for the dark box).
+  var EL_TEXT = ['', '#dcdcdc', '#ff6b6b', '#7aa7ff', '#6fd36f', '#c8c8c8', '#d38cff'], elButtons = [];
+  var allButton = button('All', function () { setShown([]); }, showRow);
+  allButton.title = 'Show the dots in every element';
+  [1, 2, 3, 4, 5, 6].forEach(function (n) {
+    var b = button(hl.elementName(n), function () {
+      var i = shownElements.indexOf(n);
+      setShown(i >= 0 ? shownElements.filter(function (x) { return x !== n; }) : shownElements.concat([n]));
+    }, showRow);
+    b.style.color = EL_TEXT[n];
+    b.title = 'Show or hide the tower and portal dots in ' + hl.elementName(n) + ' rooms';
+    elButtons[n] = b;
+  });
+  function showShownButtons() {
+    allButton.setAttribute('aria-pressed', shownElements.length ? 'false' : 'true');
+    allButton.style.background = shownElements.length ? '#333' : '#555';
+    elButtons.forEach(function (b, n) {
+      var on = shownElements.indexOf(n) >= 0;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.style.background = on ? '#555' : '#333';
+      b.style.borderColor = on ? EL_TEXT[n] : '#666';
+    });
+  }
+  function setShown(next) {
+    shownElements = next;
+    try { localStorage.setItem(SHOW_KEY, JSON.stringify(shownElements)); } catch (e) {}
+    hover = null; tip.style.display = 'none';
+    showShownButtons(); send();
+  }
+  showShownButtons();
   function saveLines(next) {
     lines = next; hoverLine = -1; tip.style.display = 'none';
     try { localStorage.setItem(LINES_KEY, JSON.stringify(lines)); } catch (e) {}
@@ -174,7 +216,10 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     }
     send();
     var rr = map.getBoundingClientRect();
-    bar.style.display = (lines.segs.length || lines.end) && c26roombox(ROOM_00)[2] < 120 ? 'block' : 'none';
+    var hasLines = !!(lines.segs.length || lines.end), hasDots = showTowers || showPortals;
+    bar.style.display = (hasLines || hasDots) && c26roombox(ROOM_00)[2] < 120 ? 'block' : 'none';
+    showRow.style.display = hasDots ? 'block' : 'none';
+    lineRow.style.display = hasLines ? 'block' : 'none';
     bar.style.left = (rr.left + 8) + 'px'; bar.style.top = (rr.top + 8) + 'px';
     layer.view(layer.place(map, c26roombox(ROOM_00)));
   }, function () { if (layer) layer.remove(); tip.remove(); bar.remove(); });

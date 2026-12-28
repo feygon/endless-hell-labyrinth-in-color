@@ -59,6 +59,13 @@ module.exports = {
     assert.deepStrictEqual(hl.loopCentre([[0, 0], [4, 0], [4, 4], [0, 4]]), [2, 2]);   // a plain loop: the centre of its area
     assert.strictEqual(hl.lineLoops([[[0, 0], [1, 1]], [[1, 1], [2, 2]], [[2, 2], [0, 0]]]).length, 0);   // dots in a row enclose nothing
   },
+  'byElement: only the dots in rooms of the chosen elements; none chosen shows them all': () => {
+    const el = c => c[0];   // the test's element of a dot: its x
+    const cells = [[1, 0], [2, 0], [3, 0], [3, 5]];
+    assert.deepStrictEqual(hl.byElement(cells, el, [3]), [[3, 0], [3, 5]]);
+    assert.deepStrictEqual(hl.byElement(cells, el, [1, 2]), [[1, 0], [2, 0]]);
+    assert.deepStrictEqual(hl.byElement(cells, el, []), cells);
+  },
   'destLines: each portal in the lines with a known destination, once': () => {
     const dest = { '0,0': [50, 60, 'AAA', 'BBB'], '9,9': [1, 2, 'CCC', 'DDD'] };
     assert.deepStrictEqual(hl.destLines([[A, B], [B, A]], dest), [[A, [50, 60]]]);

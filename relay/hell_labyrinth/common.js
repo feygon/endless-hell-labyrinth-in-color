@@ -243,7 +243,7 @@
   };
 
   // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, hover { from: [gx, gy], to: [gx, gy] } for a
-  // hovered portal with a known destination, segs: the lines the player joined ([[gx, gy], [gx, gy]] each), end: the dot
+  // hovered portal with a known destination, allPortals: every portal, shown or not (for line colors), segs: the lines the player joined ([[gx, gy], [gx, gy]] each), end: the dot
   // the next line starts from, hoverLine: the index in segs under the mouse (or -1), dests: [[portal], [destination]]
   // for portal destination lines, and hullR: the radius in rooms of the white ring drawn at the centre of each closed
   // loop in segs. The ring is fixed to the map, so it grows as the map zooms in, and is drawn at every zoom. Everything
@@ -296,7 +296,7 @@
     if (segs.length) {
       // Portal-to-portal lines in the portal blue; any line touching a tower in the tower red.
       var isPortal = {}, red = new Path2D(), blue = new Path2D(), all = new Path2D(), reds = 0, blues = 0;
-      (d.portals || []).forEach(function (c) { isPortal[c[0] + ',' + c[1]] = true; });
+      (d.allPortals || d.portals || []).forEach(function (c) { isPortal[c[0] + ',' + c[1]] = true; });
       segs.forEach(function (sg) {
         var q0 = at(sg[0]), q1 = at(sg[1]);
         var both = isPortal[sg[0][0] + ',' + sg[0][1]] && isPortal[sg[1][0] + ',' + sg[1][1]], seg = both ? blue : red;
@@ -425,6 +425,11 @@
       if (dd <= bestD) { bestD = dd; best = i; }
     });
     return best;
+  };
+  // The dots ([gx, gy]) whose room's element, elementOf(dot), is one of wanted; all of them when wanted is empty.
+  hl.byElement = function (cells, elementOf, wanted) {
+    if (!wanted.length) return cells;
+    return cells.filter(function (c) { return wanted.indexOf(elementOf(c)) >= 0; });
   };
   // Destination lines for the joined portals: [[portal], [destination]] for each dot in the lines that dest (portal
   // "gx,gy" -> [ex, ey, ...], as hl.PORTALS) knows, once each, in the order the lines reach them.

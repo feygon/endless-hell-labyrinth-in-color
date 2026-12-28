@@ -63,6 +63,11 @@ module.exports = {
     const g = ctx(); hl.drawMarkers(g, d, view(200)); assert.ok(g.strokes >= 2 && g.styles.includes('#fff'));
     const h = ctx(); hl.drawMarkers(h, Object.assign({}, d, { segs: [[[0, 0], [4, 0]], [[4, 0], [4, 4]]] }), view(200)); assert.strictEqual(h.strokes, 0);
   },
+  'lines: a line between two portals stays blue when the portal dots are filtered out': () => {
+    const g = ctx();
+    hl.drawMarkers(g, { towers: [], portals: [], allPortals: [[3, 3], [5, 5]], towerColor: '#e00', portalColor: '#26f', segs: [[[3, 3], [5, 5]]] }, view(30));
+    assert.ok(g.styles.includes('#26f') && !g.styles.includes('#e00'));
+  },
   'lines: the hovered line is drawn again in yellow on top': () => {
     const d = { towers: [[1, 1], [5, 5]], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [[[1, 1], [5, 5]]] };
     const g = ctx(); hl.drawMarkers(g, d, view(30)); assert.ok(!g.styles.includes('#ffeb3b'));
