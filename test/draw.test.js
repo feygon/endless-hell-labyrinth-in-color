@@ -47,6 +47,21 @@ module.exports = {
     hl.drawMarkers(h, { towers: [[1, 1], [2, 2]], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[1, 1], [2, 2]] }, view(30));
     assert.ok(!h.styles.includes('#26f'));
   },
+  'closedLoops: each return to an earlier dot closes a loop; an open path has none': () => {
+    assert.deepStrictEqual(hl.closedLoops([[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]), [[[0, 0], [4, 0], [4, 4], [0, 4]]]);
+    assert.deepStrictEqual(hl.closedLoops([[0, 0], [4, 0], [4, 4]]), []);
+    assert.strictEqual(hl.closedLoops([[0, 0], [2, 0], [2, 2], [0, 0], [5, 5], [6, 5], [5, 6], [5, 5]]).length, 2);
+    assert.deepStrictEqual(hl.closedLoops([[0, 0], [3, 3], [0, 0]]), []);   // back and forth encloses nothing
+  },
+  'polygonCentre: the centre of the enclosed area': () => {
+    assert.deepStrictEqual(hl.polygonCentre([[0, 0], [4, 0], [4, 4], [0, 4]]), [2, 2]);
+    const c = hl.polygonCentre([[0, 0], [6, 0], [0, 6]]); assert.ok(Math.abs(c[0] - 2) < 1e-9 && Math.abs(c[1] - 2) < 1e-9);
+  },
+  'markers: a closed loop gets a circle at its centre, even at zoom 120 and up': () => {
+    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]] };
+    const g = ctx(); hl.drawMarkers(g, d, view(200)); assert.ok(g.strokes >= 2 && g.styles.includes('#fff'));
+    const h = ctx(); hl.drawMarkers(h, Object.assign({}, d, { path: [[0, 0], [4, 0], [4, 4]] }), view(200)); assert.strictEqual(h.strokes, 0);
+  },
   'addToPath adds a tower, but not the same one twice in a row': () => {
     assert.deepStrictEqual(hl.addToPath([[1, 1]], [5, 5]), [[1, 1], [5, 5]]);
     assert.deepStrictEqual(hl.addToPath([[1, 1]], [1, 1]), [[1, 1]]);

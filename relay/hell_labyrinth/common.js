@@ -243,15 +243,28 @@
   };
 
   // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, and hover { from: [gx, gy], to: [gx, gy] }
-  // for a hovered portal with a known destination, and path: the dots the player joined, in click order. Big dots below zoom 120 (where the page draws no labels): towers
+  // for a hovered portal with a known destination, and path: the dots the player joined, in click order. Each closed
+  // loop in the path gets a white ring at the centre of its area, the size of a tower dot, at every zoom. Big dots below zoom 120 (where the page draws no labels): towers
   // in one red fill, portals in one blue fill; a hovered portal adds a line to its destination and a ring there.
   hl.drawMarkers = function (g, d, v) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, v.w, v.h);
-    if (!d || v.s >= 120) return;
+    if (!d) return;
     g.setTransform(v.k, 0, 0, v.k, 0, 0);
     var s = v.s;
     function at(c) { return [v.b0 + (c[0] + 0.5) * s, v.b1 + (c[1] + 0.5) * s]; }
+    function hullCircles() {
+      if (!d.path) return;
+      var ring = new Path2D(), n = 0, r = 9;
+      hl.closedLoops(d.path).forEach(function (loop) {
+        var c = at(hl.polygonCentre(loop));
+        ring.moveTo(c[0] + r, c[1]); ring.arc(c[0], c[1], r, 0, 2 * Math.PI); n++;
+      });
+      if (!n) return;
+      g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(ring);
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(ring);
+    }
+    if (s >= 120) { hullCircles(); return; }
     function dots(list, color) {
       if (!list || !list.length) return;
       var p = new Path2D();
@@ -283,6 +296,37 @@
     }
     dots(d.portals, d.portalColor);
     dots(d.towers, d.towerColor);
+    hullCircles();
+  };
+
+  // The closed loops in a path of [gx, gy] dots: each return to a dot visited earlier in the current stretch closes
+  // the dots between as a loop (without the repeat); loops that enclose no area (back and forth) are left out.
+  hl.closedLoops = function (path) {
+    var out = [], seen = {}, start = 0;
+    for (var j = 0; j < path.length; j++) {
+      var k = path[j][0] + ',' + path[j][1];
+      if (k in seen) {
+        var loop = path.slice(seen[k], j);
+        if (loop.length >= 3 && Math.abs(hl.polygonArea(loop)) > 1e-9) out.push(loop);
+        seen = {}; start = j;
+      }
+      seen[k] = j;
+    }
+    return out;
+  };
+  hl.polygonArea = function (pts) {
+    var a = 0;
+    for (var i = 0; i < pts.length; i++) { var p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    return a / 2;
+  };
+  // The centre of the area a closed polygon of [x, y] points encloses (its centroid).
+  hl.polygonCentre = function (pts) {
+    var a = hl.polygonArea(pts), cx = 0, cy = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i], q = pts[(i + 1) % pts.length], f = p[0] * q[1] - q[0] * p[1];
+      cx += (p[0] + q[0]) * f; cy += (p[1] + q[1]) * f;
+    }
+    return [cx / (6 * a), cy / (6 * a)];
   };
 
   // The joined towers with one more: the same tower twice in a row adds nothing.
