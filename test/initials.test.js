@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const path = require('path');
 global.window = global.window || {};
 require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
-const { initialsOf, matches, splitSets, unusualSummary, newestVeins, harvestState, harvestGiveUp, copyIsAccessible } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
+const { initialsOf, matches, splitSets, unusualSummary, newestVeins, harvestState, harvestGiveUp, copyIsAccessible, BOOKMARKLETS } = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'initials.js'));
 
 const rooms = [
   { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '96, 173' },
@@ -124,5 +124,9 @@ module.exports = {
     const veins = [{ n: 'The Gas-Fired Napalm Orphanage (1)', xy: '9, 9' }, { n: 'The Gas-Fired Napalm Orphanage (1)', xy: '1, 1' }];
     const hot = newestVeins(veins, { '9,9': 0, '1,1': 5 }, 5).find(g => g.element === 'Hot').veins;
     assert.deepStrictEqual(hot.map(v => v.x + ',' + v.y), ['1,1', '9,9']);
-  }
+  },
+  'bookmarklets: one list for the report and the top of accessible mode, Install gem words first': () => {
+    assert.deepStrictEqual(BOOKMARKLETS.map(b => b[1]), ['Install gem words', 'Sort & Color', 'Execute']);
+    BOOKMARKLETS.forEach(b => assert.ok(/^bookmarklet_[a-z_]+\.txt$/.test(b[0]) && b[2].length > 20));
+  },
 };

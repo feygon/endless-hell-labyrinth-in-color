@@ -148,7 +148,15 @@ function newestVeins(list, seen, per) {
   return groups;
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState, harvestGiveUp: harvestGiveUp, copyIsAccessible: copyIsAccessible };
+// The bookmarklets, as [file beside this script, name, what it does]: listed in the report and at the top of
+// accessible mode.
+var BOOKMARKLETS = [
+  ['bookmarklet_install_gem_words.txt', 'Install gem words', 'run once per browser before Sort & Color: stores the room-word lists it uses to tell each room\u2019s element'],
+  ['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element (both of a room\u2019s first two words must agree), tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open); leaves the Meat Mound list alone'],
+  ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up, Carve Some Out or Again when offered; on the Meat Mound list, its first entry; otherwise the farthest entry of the open list']
+];
+
+if (typeof module !== 'undefined') module.exports = { BOOKMARKLETS: BOOKMARKLETS, initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState, harvestGiveUp: harvestGiveUp, copyIsAccessible: copyIsAccessible };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -178,7 +186,18 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     ['Y', 'Yurt', 'ultraconcentrated patchouli oil', 'Yurts'], ['Z', 'Ziggurat', 'blood of the damned', 'Ziggurats']];
   function zoneOf(letter) { return ZONES.filter(function (z) { return z[0] === letter; })[0]; }
 
-  // Bookmarklets players can drag to their bookmarks bar (the code is in two text files beside this script).
+  // A link holding a bookmarklet's code (fetched from its file), for copying, not clicking.
+  function bookmarkletLink(doc, b) {
+    var link = element(doc, 'a', b[1]);
+    link.href = '#';
+    link.title = b[2] + '. Right-click (or long-press) and copy link address.';
+    link.onclick = function () { return false; };
+    fetch(location.origin + '/hell_labyrinth/' + b[0] + '?v=' + BUILT_FOR)
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (code) { if (code.trim().indexOf('javascript:') === 0) link.href = code.trim(); });
+    return link;
+  }
+  // Bookmarklets players can drag to their bookmarks bar (the code is in text files beside this script).
   function renderBookmarklets(doc, root) {
     root.appendChild(element(doc, 'h3', 'Bookmarklets'));
     root.appendChild(element(doc, 'p', 'Here are a few useful bookmarklets I\u2019ve been using to mine. To use them, right-click (or long-press)'
@@ -187,22 +206,13 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
       + ' sort & color them, then Execute to autoMAGICally open the top link, then Execute again to pick it up and come back to the list.'
       + ' On a Meat Mound, Execute opens the first entry and carves some out.'));
     var table = element(doc, 'table');
-    [['bookmarklet_install_gem_words.txt', 'Install gem words', 'run once per browser before Sort & Color: stores the room-word lists it uses to tell each room\u2019s element'],
-     ['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element (both of a room\u2019s first two words must agree), tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open); leaves the Meat Mound list alone'],
-     ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up, Carve Some Out or Again when offered; on the Meat Mound list, its first entry; otherwise the farthest entry of the open list']]
-      .forEach(function (b) {
-        var row = element(doc, 'tr'), cell = element(doc, 'td'), link = element(doc, 'a', b[1]);
-        link.href = '#';
-        link.title = 'Right-click (or long-press) and copy link address';
-        link.onclick = function () { return false; };   // for copying, not clicking here
-        cell.appendChild(link);
-        row.appendChild(cell);
-        row.appendChild(element(doc, 'td', b[2]));
-        table.appendChild(row);
-        fetch(location.origin + '/hell_labyrinth/' + b[0] + '?v=' + BUILT_FOR)
-          .then(function (r) { return r.ok ? r.text() : ''; })
-          .then(function (code) { if (code.trim().indexOf('javascript:') === 0) link.href = code.trim(); });
-      });
+    BOOKMARKLETS.forEach(function (b) {
+      var row = element(doc, 'tr'), cell = element(doc, 'td');
+      cell.appendChild(bookmarkletLink(doc, b));
+      row.appendChild(cell);
+      row.appendChild(element(doc, 'td', b[2]));
+      table.appendChild(row);
+    });
     root.appendChild(table);
     var check = element(doc, 'p', 'To read what a bookmarklet does before you add it, paste its code into ');
     var inspector = element(doc, 'a', 'bookmarklet.io/inspector');
@@ -686,9 +696,27 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     toggle.parentNode.insertBefore(link, toggle);
   }
 
+  // The bookmarklets at the top of accessible mode, under the page's intro (inside #acc, so they hide on the map).
+  function addAccBookmarklets() {
+    var acc = document.getElementById('acc'), intro = document.getElementById('accintro');
+    if (!acc || document.getElementById('hlbookmarklets')) return;
+    var row = element(document, 'p');
+    row.id = 'hlbookmarklets';
+    row.appendChild(element(document, 'b', 'Bookmarklets: '));
+    BOOKMARKLETS.forEach(function (b, i) {
+      if (i) row.appendChild(document.createTextNode(' \u00b7 '));
+      row.appendChild(bookmarkletLink(document, b));
+    });
+    var note = element(document, 'span', ' (right-click a link, Copy link address, and paste it as a new bookmark\u2019s URL; run Install gem words once per browser first)');
+    note.style.opacity = '0.75';
+    row.appendChild(note);
+    acc.insertBefore(row, intro ? intro.nextSibling : acc.firstChild);
+  }
+
   function start() {
     if (hl.isHiddenCopy() || location.hash === HARVEST) return; // the hidden copy: no link, no report
     addLink();
+    addAccBookmarklets();
     if (settings.showNow) showAfterLogin();
   }
 
