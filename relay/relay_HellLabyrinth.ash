@@ -4,10 +4,13 @@ import <hell_labyrinth/hell_labyrinth_lib.ash>
 
 string[string] HL_LABELS = {
 	"outline": "Outline", "outline.ticks": "Door ticks", "outline.glow": "Door glow", "outline.close": "Outline at zoom 40 and up",
+	"grid": "Grid (lighter red lines between dug rooms; not when zoomed out far)",
 	"colors": "Element colors in accessible mode",
 	"finds": "Colored finds",
-	"zoomed": "Finds when zoomed out", "zoomed.reddots": "Big red dots (towers, unusual finds)",
+	"zoomed": "Finds when zoomed out", "zoomed.reddots": "Big red dots for unusual finds",
 	"zoomed.digthrough": "\"Dig through\" markers",
+	"towers": "Guard towers as big red dots when zoomed out (defeated ones too; hover for its room)",
+	"portals": "Portals (A Tear in the World) as big blue dots when zoomed out (hover for where it leads)",
 	"initials": "Initials report", "initials.farthest": "Farthest tubs",
 	"initials.unusual": "Unusual finds", "initials.autoopen": "Open the report on the first map load each day",
 	"links": "Shareable \"Copy link\""
@@ -22,7 +25,7 @@ string hl_checkbox(string name) {
 	boolean part = index_of(name, ".") > 0;
 	string box = "<input type=\"checkbox\" id=\"" + id + "\" name=\"" + name + "\""
 		+ (part ? " data-feature=\"" + substring(name, 0, index_of(name, ".")) + "\"" : "")
-		+ (get_property(hl_pref(name)) != "false" ? " checked" : "") + ">";
+		+ (((HL_OFF_BY_DEFAULT contains name) ? get_property(hl_pref(name)) == "true" : get_property(hl_pref(name)) != "false") ? " checked" : "") + ">";
 	return "<div class=\"" + (part ? "part" : "feature") + "\">" + box
 		+ " <label for=\"" + id + "\">" + hl_html(HL_LABELS[name]) + "</label></div>";
 }
@@ -33,7 +36,7 @@ string hl_settings_form(string message) {
 	string letters = hl_letters_from_name(my_name());
 	string out = "<form method=\"post\" action=\"relay_HellLabyrinth.ash\">"
 		+ "<input type=\"hidden\" name=\"pwd\" value=\"" + my_hash() + "\">"
-		+ "<h1>" + hl_colored_title() + " <button type=\"submit\" name=\"save\" value=\"1\">Save</button></h1>";
+		+ "<h1>" + hl_colored_title() + " <button type=\"submit\" name=\"save\" value=\"1\">Save</button> " + hl_map_link() + "</h1>";
 	out += "<p class=\"msg\" id=\"hl_note\" aria-live=\"polite\">" + hl_html(message) + "</p>";
 	foreach i, name in HL_SWITCHES {
 		out += hl_checkbox(name);
@@ -114,6 +117,8 @@ void main() {
 		+ ".kinds { margin-left: 2em; border-collapse: collapse; } .kinds td, .kinds th { padding: 2px 10px; text-align: left; }"
 		+ "input[type=text] { background: #333; color: #eee; border: 1px solid #666; }"
 		+ "button { background: #555; color: #eee; border: 1px solid #888; padding: 2px 10px; }"
+		+ "a.go { font-size: 14px; font-weight: normal; background: #2a4a7a; color: #eee; border: 1px solid #888; padding: 3px 10px; text-decoration: none; }"
+		+ "a.go:hover, a.go:focus { background: #3a5f99; }"
 		+ "code { color: #ffd27f; } pre { background: #262626; border: 1px solid #555; padding: 8px; overflow-x: auto; }</style></head><body>"
 		+ hl_settings_form(message) + hl_legend() + hl_page_script() + "</body></html>");
 }

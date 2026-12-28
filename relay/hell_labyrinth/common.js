@@ -120,6 +120,29 @@
     return { walls: walls, gaps: gaps };
   };
 
+  // The grid: every side two open rooms share, merged into straight runs, as [x1, y1, x2, y2] in room units
+  // (horizontal runs first). The outline already draws the outer sides. box: [x0, y0, x1, y1] of open rooms.
+  hl.gridRuns = function (open, size, box) {
+    var runs = [];
+    for (var y = box[1] + 1; y <= box[3]; y++) {
+      var start = null;
+      for (var x = box[0]; x <= box[2] + 1; x++) {
+        var shared = x <= box[2] && open[(y - 1) * size + x] && open[y * size + x];
+        if (shared && start === null) start = x;
+        if (!shared && start !== null) { runs.push([start, y, x, y]); start = null; }
+      }
+    }
+    for (var vx = box[0] + 1; vx <= box[2]; vx++) {
+      var vstart = null;
+      for (var vy = box[1]; vy <= box[3] + 1; vy++) {
+        var vshared = vy <= box[3] && open[vy * size + vx - 1] && open[vy * size + vx];
+        if (vshared && vstart === null) vstart = vy;
+        if (!vshared && vstart !== null) { runs.push([vx, vstart, vx, vy]); vstart = null; }
+      }
+    }
+    return runs;
+  };
+
   // Drawing, shared by the render worker and the main-thread fallback. v is the view: b0, b1 (screen position of
   // room (0, 0)'s corner), s (room size in screen px), k (canvas px per screen px), w and h (canvas size).
   // Outline data d: walls as four flat [x1, y1, x2, y2, ...] lists in room units, one per outward side (north,
@@ -128,6 +151,17 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, v.w, v.h);
     var s = v.s, k = v.k, wide = s < 40;
+    // The grid (lighter red, 1 px) only where rooms are at least 6 px across; under the wall, and also at close
+    // zoom when the outline itself is off there.
+    if (d && d.parts && d.parts.grid && d.grid && d.grid.length && s >= 6) {
+      if (!d.gridPath) {
+        d.gridPath = new Path2D();
+        for (var gi = 0; gi < d.grid.length; gi += 4) { d.gridPath.moveTo(d.grid[gi], d.grid[gi + 1]); d.gridPath.lineTo(d.grid[gi + 2], d.grid[gi + 3]); }
+      }
+      g.setTransform(s * k, 0, 0, s * k, v.b0 * k, v.b1 * k);
+      g.lineWidth = 1 / s; g.lineCap = 'butt'; g.strokeStyle = 'rgba(255, 128, 110, 0.55)';
+      g.stroke(d.gridPath);
+    }
     if (!d || !d.walls || (!wide && !d.parts.close)) return;
     if (!d.paths) d.paths = d.walls.map(function (list) {
       var p = new Path2D();
@@ -162,6 +196,12 @@
     }
     g.strokeStyle = '#228b22'; g.lineWidth = 2; g.lineCap = 'butt';
     if (d.parts.ticks) g.stroke(ticks);
+  };
+
+  // Every guard tower's map position, defeated ones included, from the page's tower table (c26locked().towers:
+  // room number -> [guarding tower, defeated flag]); a room number i is (gy + 666) * 1333 + gx + 666.
+  hl.towerCells = function (table) {
+    return Object.keys(table || {}).map(function (k) { var i = +k; return [i % 1333 - 666, Math.floor(i / 1333) - 666]; });
   };
 
   // Finds data d: items as [text, color, gx, gy] (hidden kinds already left out), digs as [gx, gy], digColor,
@@ -200,6 +240,225 @@
       }
       g.fillStyle = d.towerColor; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(t); g.stroke(t);
     }
+  };
+
+  // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, hover { from: [gx, gy], to: [gx, gy] } for a
+  // hovered portal with a known destination, allPortals: every portal, shown or not (for line colors), segs: the lines the player joined ([[gx, gy], [gx, gy]] each), end: the dot
+  // the next line starts from, hoverLine: the index in segs under the mouse (or -1), dests: [[portal], [destination]]
+  // for portal destination lines, and hullR: the radius in rooms of the white ring drawn at the centre of the first
+  // closed loop in segs (the average of its outer convex hull's corners). The ring is fixed to the map, so it grows as the map zooms in, and is drawn at every zoom. Everything
+  // else only below zoom 120 (where the page draws no labels): towers in one red fill, portals in one blue fill; a
+  // hovered portal adds a line to its destination and a ring there.
+  hl.drawMarkers = function (g, d, v) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, v.w, v.h);
+    if (!d) return;
+    g.setTransform(v.k, 0, 0, v.k, 0, 0);
+    var s = v.s, segs = d.segs || [];
+    function at(c) { return [v.b0 + (c[0] + 0.5) * s, v.b1 + (c[1] + 0.5) * s]; }
+    function ringAt(p, c, r) { p.moveTo(c[0] + r, c[1]); p.arc(c[0], c[1], r, 0, 2 * Math.PI); }
+    function hullCircles() {
+      if (!segs.length || !d.hullR) return;
+      var loop = hl.lineLoops(segs)[0], ring = new Path2D(), r = Math.max(3, d.hullR * s);
+      if (!loop) return;
+      ringAt(ring, at(hl.hullCentre(loop)), r);
+      g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(ring);
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(ring);
+    }
+    if (s >= 120) { hullCircles(); return; }
+    function dots(list, color) {
+      if (!list || !list.length) return;
+      var p = new Path2D();
+      for (var n = 0; n < list.length; n++) ringAt(p, at(list[n]), 9);
+      g.fillStyle = color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(p); g.stroke(p);
+    }
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    if (d.hover && d.hover.to) {
+      var a = at(d.hover.from), z = at(d.hover.to), line = new Path2D(), ring = new Path2D();
+      line.moveTo(a[0], a[1]); line.lineTo(z[0], z[1]);
+      ringAt(ring, z, 13);
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(line);
+      g.strokeStyle = d.portalColor; g.lineWidth = 3; g.stroke(line); g.stroke(ring);
+    }
+    if (d.dests && d.dests.length) {
+      // Where the joined portals lead: dashed blue, with a ring at each destination.
+      var dl = new Path2D(), dr = new Path2D();
+      d.dests.forEach(function (pair) {
+        var p0 = at(pair[0]), p1 = at(pair[1]);
+        dl.moveTo(p0[0], p0[1]); dl.lineTo(p1[0], p1[1]); ringAt(dr, p1, 13);
+      });
+      g.setLineDash([8, 6]);
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(dl);
+      g.strokeStyle = d.portalColor; g.lineWidth = 3; g.stroke(dl);
+      g.setLineDash([]);
+      g.stroke(dr);
+    }
+    if (segs.length) {
+      // Portal-to-portal lines in the portal blue; any line touching a tower in the tower red.
+      var isPortal = {}, red = new Path2D(), blue = new Path2D(), all = new Path2D(), reds = 0, blues = 0;
+      (d.allPortals || d.portals || []).forEach(function (c) { isPortal[c[0] + ',' + c[1]] = true; });
+      segs.forEach(function (sg) {
+        var q0 = at(sg[0]), q1 = at(sg[1]);
+        var both = isPortal[sg[0][0] + ',' + sg[0][1]] && isPortal[sg[1][0] + ',' + sg[1][1]], seg = both ? blue : red;
+        if (both) blues++; else reds++;
+        seg.moveTo(q0[0], q0[1]); seg.lineTo(q1[0], q1[1]);
+        all.moveTo(q0[0], q0[1]); all.lineTo(q1[0], q1[1]);
+      });
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(all);
+      g.lineWidth = 3;
+      if (reds) { g.strokeStyle = d.towerColor; g.stroke(red); }
+      if (blues) { g.strokeStyle = d.portalColor; g.stroke(blue); }
+    }
+    dots(d.portals, d.portalColor);
+    dots(d.towers, d.towerColor);
+    if (d.end) {
+      // The dot the next line starts from.
+      var e = new Path2D(); ringAt(e, at(d.end), 13);
+      g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(e);
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(e);
+    }
+    hullCircles();
+    var hv = d.hoverLine >= 0 && segs[d.hoverLine];
+    if (hv) {
+      // The line under the mouse (a click removes it).
+      var h0 = at(hv[0]), h1 = at(hv[1]), hp = new Path2D();
+      hp.moveTo(h0[0], h0[1]); hp.lineTo(h1[0], h1[1]);
+      g.strokeStyle = '#ffeb3b'; g.lineWidth = 5; g.stroke(hp);
+    }
+  };
+
+  // The closed loops among the lines ([[gx, gy], [gx, gy]] each), as dot lists: each line that joins two dots already
+  // connected by earlier lines closes the shortest loop through them. The same line twice, back and forth, or dots in
+  // a row enclose nothing, but a loop whose lines cross is still a loop.
+  hl.lineLoops = function (segs) {
+    var adj = {}, pt = {}, seen = {}, out = [];
+    function key(c) { return c[0] + ',' + c[1]; }
+    function route(a, b) {
+      var prev = {}, q = [a];
+      prev[a] = null;
+      while (q.length) {
+        var u = q.shift();
+        if (u === b) break;
+        (adj[u] || []).forEach(function (w) { if (!(w in prev)) { prev[w] = u; q.push(w); } });
+      }
+      if (!(b in prev)) return null;
+      var r = [];
+      for (var k = b; k !== null; k = prev[k]) r.push(pt[k]);
+      return r;
+    }
+    segs.forEach(function (sg) {
+      var a = key(sg[0]), b = key(sg[1]), e = a < b ? a + '|' + b : b + '|' + a;
+      if (a === b || seen[e]) return;
+      seen[e] = true; pt[a] = sg[0]; pt[b] = sg[1];
+      var loop = route(a, b);
+      if (loop && hl.convexHull(loop).length >= 3) out.push(loop);
+      (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a);
+    });
+    return out;
+  };
+  // The corners of the convex hull around [x, y] points, anticlockwise on screen (points on a side are not corners).
+  hl.convexHull = function (pts) {
+    var p = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }), lower = [], upper = [];
+    function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    p.forEach(function (q) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+      lower.push(q);
+    });
+    for (var i = p.length - 1; i >= 0; i--) {
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p[i]) <= 0) upper.pop();
+      upper.push(p[i]);
+    }
+    return lower.slice(0, -1).concat(upper.slice(0, -1));
+  };
+  // Where a loop's ring goes: the average of its outer convex hull's corners, whether or not its lines cross.
+  hl.hullCentre = function (pts) {
+    var h = hl.convexHull(pts), x = 0, y = 0;
+    h.forEach(function (p) { x += p[0]; y += p[1]; });
+    return [x / h.length, y / h.length];
+  };
+  // The joined lines: { segs: [[[gx, gy], [gx, gy]], ...] in the order they were drawn, end: the dot the next line
+  // starts from, or null }. These helpers return a new value and leave the one given alone.
+  function same(p, q) { return !!p && !!q && p[0] === q[0] && p[1] === q[1]; }
+  // Lines from the 1.4.23 saved path (the dots in click order).
+  hl.linesFromPath = function (path) {
+    var out = { segs: [], end: null };
+    (Array.isArray(path) ? path : []).forEach(function (c) { out = hl.addLine(out, c); });
+    return out;
+  };
+  // A click on a dot: a line from the last dot to it (the first click only sets where lines start).
+  hl.addLine = function (lines, cell) {
+    if (same(lines.end, cell)) return { segs: lines.segs.slice(), end: lines.end };
+    return { segs: lines.end ? lines.segs.concat([[lines.end, cell]]) : lines.segs.slice(), end: cell };
+  };
+  // Undo: the newest line left goes, and the next line starts from its first dot.
+  hl.undoLine = function (lines) {
+    var last = lines.segs[lines.segs.length - 1];
+    return { segs: lines.segs.slice(0, -1), end: last ? last[0] : null };
+  };
+  // A click on a line: that line goes; the next line still starts from the last dot clicked.
+  hl.removeLine = function (lines, i) {
+    return { segs: lines.segs.filter(function (sg, j) { return j !== i; }), end: lines.end };
+  };
+  // The line (index in segs) within 6 px of the mouse at (px, py) in the map's CSS pixels, else -1. v as for markerAt.
+  hl.lineAt = function (segs, px, py, v) {
+    var best = -1, bestD = 36;
+    (segs || []).forEach(function (sg, i) {
+      var ax = v.b0 + (sg[0][0] + 0.5) * v.s, ay = v.b1 + (sg[0][1] + 0.5) * v.s;
+      var dx = (sg[1][0] - sg[0][0]) * v.s, dy = (sg[1][1] - sg[0][1]) * v.s, len = dx * dx + dy * dy;
+      var t = len ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) : 0;
+      var ex = ax + t * dx - px, ey = ay + t * dy - py, dd = ex * ex + ey * ey;
+      if (dd <= bestD) { bestD = dd; best = i; }
+    });
+    return best;
+  };
+  // The dots ([gx, gy]) whose room's element, elementOf(dot), is one of wanted; all of them when wanted is empty.
+  hl.byElement = function (cells, elementOf, wanted) {
+    if (!wanted.length) return cells;
+    return cells.filter(function (c) { return wanted.indexOf(elementOf(c)) >= 0; });
+  };
+  // Which parts of the map's toolbar show: only while the map is on screen (mapRect has a size; accessible mode hides
+  // it) and zoomed out (below 120); the Show row when there are dots, the Lines row when there are lines.
+  hl.toolbarRows = function (mapRect, zoom, hasLines, hasDots) {
+    var on = !!mapRect && mapRect.width > 0 && mapRect.height > 0 && zoom < 120;
+    return { bar: on && (hasLines || hasDots), show: on && hasDots, lines: on && hasLines };
+  };
+  // Destination lines for the joined portals: [[portal], [destination]] for each dot in the lines that dest (portal
+  // "gx,gy" -> [ex, ey, ...], as hl.PORTALS) knows, once each, in the order the lines reach them.
+  hl.destLines = function (segs, dest) {
+    var out = [], done = {};
+    segs.forEach(function (sg) {
+      sg.forEach(function (c) {
+        var k = c[0] + ',' + c[1], to = dest[k];
+        if (to && !done[k]) { done[k] = true; out.push([c, [to[0], to[1]]]); }
+      });
+    });
+    return out;
+  };
+
+  // The marker (from list, { kind, gx, gy }) nearest the mouse at (px, py) in the map's CSS pixels, within reach of
+  // its dot, else null. v: { b0, b1, s } as from c26roombox (room (0, 0)'s top left and the room size).
+  hl.markerAt = function (list, px, py, v) {
+    var reach = Math.max(11, v.s / 2), best = null, bestD = reach * reach;
+    (list || []).forEach(function (m) {
+      var dx = v.b0 + (m.gx + 0.5) * v.s - px, dy = v.b1 + (m.gy + 0.5) * v.s - py, dd = dx * dx + dy * dy;
+      if (dd <= bestD) { bestD = dd; best = m; }
+    });
+    return best;
+  };
+
+  // An element as the room-word master list names it, from the page's element number (c26elat): "" for none.
+  hl.elementName = function (n) { return ['', 'Default', 'Hot', 'Cold', 'Stench', 'Spooky', 'Sleaze'][n] || ''; };
+
+  // A room's name as the page builds it: its element's first and second word lists and the kind list, picked by the
+  // three letters of its code; "" without a code.
+  hl.roomName = function (words, el, code) {
+    if (!code || !words) return '';
+    var lists = [words[el + '_1'], words[el + '_2'], words.all_3], out = [];
+    for (var k = 0; k < 3; k++) {
+      var w = lists[k] && lists[k][code.charCodeAt(k) - 97];
+      out.push(w ? w.charAt(0).toUpperCase() + w.slice(1) : '?');
+    }
+    return 'The ' + out.join(' ');
   };
 
   // An overlay canvas over the map, drawn by a worker thread where the browser can hand a canvas to one, and by

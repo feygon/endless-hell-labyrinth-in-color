@@ -9,7 +9,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.4.5';
+var BUILT_FOR = '1.5.0';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -44,6 +44,50 @@ function matches(list, letters) {
       if (a.name !== b.name) return a.name < b.name ? -1 : 1;
       return a.distance - b.distance;
     });
+}
+
+// Whether a copy of the map shows its accessible-mode lists (the remembered mode), even before they are built.
+function copyIsAccessible(doc) {
+  try { var acc = doc && doc.getElementById('acc'); return !!acc && acc.hidden === false; } catch (e) { return false; }
+}
+
+// The map page's loading line while it is shown ("Loading...", or "Could not load the labyrinth: ..."), else "".
+function loadingLine(win) {
+  try {
+    var el = win.document.getElementById('loading');
+    if (!el || (el.style && el.style.display === 'none')) return '';
+    return String(el.textContent || '').replace(/\s+/g, ' ').trim();
+  } catch (e) { return ''; }
+}
+
+// Whether loadRooms stops waiting after tries quarter-seconds: at once if the copy says it could not load; after
+// 5 minutes while it is still loading (a first load after a reload downloads every room and can take minutes);
+// else after 60 seconds.
+function harvestGiveUp(tries, loading) {
+  if (/^Could not load/.test(loading || '')) return true;
+  return tries > (loading ? 1200 : 240);
+}
+
+// What the hidden copy of the map showed when its room list didn't arrive, for the report's timeout message.
+function harvestState(win, stage) {
+  var doc;
+  try { doc = win && win.document; } catch (e) { doc = null; }
+  if (!doc) return 'the hidden copy never loaded; stage ' + stage;
+  var path = '', title = '', map = false, toggle = false, seen = '';
+  try { path = win.location.pathname; } catch (e) { path = '?'; }
+  try { title = doc.title; } catch (e) { title = '?'; }
+  try { map = typeof win.c26acc === 'function'; } catch (e) { map = false; }
+  try { toggle = !!doc.getElementById('acctoggle'); } catch (e) { toggle = false; }
+  try { seen = doc.visibilityState || ''; } catch (e) { seen = ''; }
+  var where = 'the hidden copy showed ' + path + ' ("' + title + '")';
+  var what = path.indexOf('crimbo26.php') >= 0
+    ? '; map functions ' + (map ? 'yes' : 'no') + ', Accessible Mode link ' + (toggle ? 'yes' : 'no')
+    : ', not the map';
+  var built = true;
+  try { built = !map || !!win.c26acc(); } catch (e) { built = false; }
+  var loading = loadingLine(win);
+  if (!built) what += ', list not built' + (loading ? ', its loading line: "' + loading + '"' : '');
+  return where + what + '; stage ' + stage + (seen ? '; window ' + seen : '');
 }
 
 // Letter sets typed in the report: only sets of three different letters can match a room (a room's three words
@@ -104,7 +148,7 @@ function newestVeins(list, seen, per) {
   return groups;
 }
 
-if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins };
+if (typeof module !== 'undefined') module.exports = { initialsOf: initialsOf, matches: matches, splitSets: splitSets, unusualSummary: unusualSummary, newestVeins: newestVeins, harvestState: harvestState, harvestGiveUp: harvestGiveUp, copyIsAccessible: copyIsAccessible };
 else hl.start('initials.js', BUILT_FOR, [], function () {
   var settings = hl.settings().initials;
   var POPUP = 'labyrinthInitials';
@@ -138,12 +182,14 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   function renderBookmarklets(doc, root) {
     root.appendChild(element(doc, 'h3', 'Bookmarklets'));
     root.appendChild(element(doc, 'p', 'Here are a few useful bookmarklets I\u2019ve been using to mine. To use them, right-click (or long-press)'
-      + ' and copy link address, then create a new bookmark, copy this into the URL, and set the name to Sort & Color or Execute.'));
-    root.appendChild(element(doc, 'p', 'Then, open a Pile of <element> gems, and hit Sort & Color to sort & color them, then Execute to'
-      + ' autoMAGICally open the top link, then Execute again to pick it up and come back to the list.'));
+      + ' and copy link address, then create a new bookmark, copy this into the URL, and set the name to Install gem words, Sort & Color or Execute.'));
+    root.appendChild(element(doc, 'p', 'Run Install gem words once in each browser first. Then, open a Pile of <element> gems, and hit Sort & Color to'
+      + ' sort & color them, then Execute to autoMAGICally open the top link, then Execute again to pick it up and come back to the list.'
+      + ' On a Meat Mound, Execute opens the first entry and carves some out.'));
     var table = element(doc, 'table');
-    [['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element, tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open)'],
-     ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up or Again when offered, otherwise the farthest entry of the open list']]
+    [['bookmarklet_install_gem_words.txt', 'Install gem words', 'run once per browser before Sort & Color: stores the room-word lists it uses to tell each room\u2019s element'],
+     ['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element (both of a room\u2019s first two words must agree), tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open); leaves the Meat Mound list alone'],
+     ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up, Carve Some Out or Again when offered; on the Meat Mound list, its first entry; otherwise the farthest entry of the open list']]
       .forEach(function (b) {
         var row = element(doc, 'tr'), cell = element(doc, 'td'), link = element(doc, 'a', b[1]);
         link.href = '#';
@@ -287,11 +333,12 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     } catch (e) {}
   }
 
-  // Calls then(data) with the rooms and tubs (see roomsIn), or then(null) after a minute. A fresh hidden
+  // Calls then(data) with the rooms and tubs (see roomsIn), or then(null) when it gives up (see harvestGiveUp). A fresh hidden
   // copy of the page builds the list each time: a page's own list keeps points of interest already used.
   // A copy that opens in accessible mode gives its list straight away; one that opens on the map switches.
   // The copy goes in host, the window the report is shown in (the popup, or the map page): a window
   // behind the popup counts as hidden to the browser, which slows or stops the copy's map from loading.
+  var lastProblem = '';   // why the last loadRooms gave up, for the report
   function loadRooms(then, host) {
     var hostWin = host || window;
     var frame = hostWin.document.createElement('iframe');
@@ -299,7 +346,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     frame.setAttribute('data-hell-labyrinth-harvest', '1');
     frame.src = location.origin + '/crimbo26.php' + HARVEST;
     hostWin.document.body.appendChild(frame);
-    var stage = 0, tries = 0, list = null;
+    var stage = 0, tries = 0, list = null, switched = false;
     var wait = setInterval(function () {
       if (hostWin.closed) { clearInterval(wait); then(null); return; }
       var win = frame.contentWindow, toggle = win && win.document.getElementById('acctoggle');
@@ -307,14 +354,17 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
         stage = 2; // already in accessible mode (the remembered mode): the list is there, no switching
       } else if (stage === 0 && toggle && mapLoaded(win)) {
         keepModeToItself(win);
-        toggle.click();
+        // A copy that opened in accessible mode builds its list once it has loaded: switching it would turn the
+        // list off. Only a copy on the map is switched (and switched back afterwards).
+        if (!copyIsAccessible(win.document)) { toggle.click(); switched = true; }
         stage = 1;
       } else if (stage === 1 && roomsIn(win)) {
         list = roomsIn(win);
-        toggle.click(); // back to the map, so the remembered mode stays "map"
+        if (switched) toggle.click(); // back to the map; the remembered mode was never changed
         stage = 2;
-      } else if (stage === 2 || ++tries > 240) {
+      } else if (stage === 2 || harvestGiveUp(++tries, loadingLine(win))) {
         clearInterval(wait);
+        lastProblem = list ? '' : harvestState(frame.contentWindow, stage);
         frame.remove();
         then(list);
       }
@@ -456,6 +506,7 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     if (!data) {
       root.appendChild(element(doc, 'p', 'Could not get the room list: the labyrinth map did not load in time.'
         + ' Try the Initials link (next to Accessible Mode) again.'));
+      if (lastProblem) root.appendChild(element(doc, 'p', 'What happened: ' + lastProblem + '.'));
       return;
     }
     var list = data.rooms;

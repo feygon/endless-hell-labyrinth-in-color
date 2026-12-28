@@ -1,6 +1,12 @@
 // hell_labyrinth_test.ash: tests for the shared library. Run with: call hell_labyrinth_test
 import <hell_labyrinth/hell_labyrinth_lib.ash>
 
+boolean hl_switch_listed(string name) {
+	foreach i, n in HL_SWITCHES if (n == name) return true;
+	return false;
+}
+
+
 int passed = 0;
 int failed = 0;
 
@@ -84,11 +90,14 @@ void test_switches() {
 	check("part off when feature off", !hl_is_on("outline.ticks"));
 	set_property(feature, saved_feature);
 	set_property(part, saved_part);
-	check("switch list", count(HL_SWITCHES) == 14);
-	check("version 1.4.5 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.4.5\""));
-	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.4.5: too slow on my laptop");
+	check("map link goes to the labyrinth", contains_text(hl_map_link(), "href=\"crimbo26.php\"") && contains_text(hl_map_link(), ">To The Endless Hell Labyrinth</a>"));
+	check("switch list", count(HL_SWITCHES) == 17);
+	check("portals switch, on by default, in the settings", hl_switch_listed("portals") && hl_is_on("portals") && contains_text(hl_settings_json(false), "\"portals\": {\"on\": true}"));
+	check("towers switch, on by default, in the settings", hl_switch_listed("towers") && hl_is_on("towers") && contains_text(hl_settings_json(false), "\"towers\": {\"on\": true}"));
+	check("version 1.5.0 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.5.0\""));
+	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.5.0: too slow on my laptop");
 	check("uninstall text without a reason", hl_uninstall_text("   ") == "");
-	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.4.5: bad git delete x  y");
+	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.5.0: bad git delete x  y");
 	string long_reason = "";
 	for i from 1 to 500 long_reason += "x";
 	check("uninstall reason capped", length(hl_uninstall_text(long_reason)) <= 260);
@@ -180,6 +189,25 @@ void test_kinds() {
 	hl_restore_prefs(saved);
 }
 
+void test_grid_default() {
+	string[string] saved = hl_saved_prefs();
+	string old_grid = get_property(hl_pref("outline.grid"));
+	foreach i, name in HL_SWITCHES set_property(hl_pref(name), "");
+	set_property(hl_pref("outline.grid"), "");
+	check("grid is off until switched on", !hl_is_on("grid") && hl_is_on("outline.glow"));
+	check("grid off in the settings object", contains_text(hl_settings_json(false), "\"grid\": {\"on\": false}"));
+	set_property(hl_pref("grid"), "true");
+	check("grid on when switched on", hl_is_on("grid") && contains_text(hl_settings_json(false), "\"grid\": {\"on\": true}"));
+	set_property(hl_pref("outline"), "false");
+	check("grid stays on with the outline off", hl_is_on("grid") && contains_text(hl_settings_json(false), "\"outline\": {\"on\": false"));
+	set_property(hl_pref("grid"), "");
+	set_property(hl_pref("outline.grid"), "true");
+	hl_settings_json(false);
+	check("an old outline.grid setting moves to grid", hl_is_on("grid") && get_property(hl_pref("outline.grid")) == "");
+	hl_restore_prefs(saved);
+	set_property(hl_pref("outline.grid"), old_grid);
+}
+
 void main() {
 	test_letters();
 	test_sets();
@@ -188,6 +216,7 @@ void main() {
 	test_vein_and_json();
 	test_switches();
 	test_form();
+	test_grid_default();
 	test_kinds();
 	string summary = passed + " passed, " + failed + " failed";
 	print(summary, failed == 0 ? "green" : "red");
