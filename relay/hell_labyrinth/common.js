@@ -260,7 +260,7 @@
     function hullCircles() {
       if (!segs.length || !d.hullR) return;
       var ring = new Path2D(), n = 0, r = Math.max(3, d.hullR * s);
-      hl.lineLoops(segs).forEach(function (loop) { ringAt(ring, at(hl.polygonCentre(loop)), r); n++; });
+      hl.lineLoops(segs).forEach(function (loop) { ringAt(ring, at(hl.loopCentre(loop)), r); n++; });
       if (!n) return;
       g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(ring);
       g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(ring);
@@ -328,7 +328,8 @@
   };
 
   // The closed loops among the lines ([[gx, gy], [gx, gy]] each), as dot lists: each line that joins two dots already
-  // connected by earlier lines closes the loop through them. The same line twice, or back and forth, encloses nothing.
+  // connected by earlier lines closes the shortest loop through them. The same line twice, back and forth, or dots in
+  // a row enclose nothing.
   hl.lineLoops = function (segs) {
     var adj = {}, pt = {}, seen = {}, out = [];
     function key(c) { return c[0] + ',' + c[1]; }
@@ -350,10 +351,30 @@
       if (a === b || seen[e]) return;
       seen[e] = true; pt[a] = sg[0]; pt[b] = sg[1];
       var loop = route(a, b);
-      if (loop) { if (loop.length >= 3 && Math.abs(hl.polygonArea(loop)) > 1e-9) out.push(loop); }
-      else { (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); }
+      if (loop && loop.length >= 3 && (Math.abs(hl.polygonArea(loop)) > 1e-9 || selfCrossing(loop))) out.push(loop);
+      (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a);
     });
     return out;
+  };
+  // Whether a closed polygon's sides cross each other (a bow tie or figure eight).
+  function selfCrossing(pts) {
+    function side(p, q, r) { var v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return v > 0 ? 1 : v < 0 ? -1 : 0; }
+    var n = pts.length;
+    for (var i = 0; i < n; i++) {
+      for (var j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue;
+        var a = pts[i], b = pts[(i + 1) % n], c = pts[j], d = pts[(j + 1) % n];
+        if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+      }
+    }
+    return false;
+  }
+  // Where a loop's ring goes: the centre of its area, or for a loop whose sides cross, the middle of its dots.
+  hl.loopCentre = function (pts) {
+    if (!selfCrossing(pts)) return hl.polygonCentre(pts);
+    var x = 0, y = 0;
+    pts.forEach(function (p) { x += p[0]; y += p[1]; });
+    return [x / pts.length, y / pts.length];
   };
   hl.polygonArea = function (pts) {
     var a = 0;

@@ -43,6 +43,22 @@ module.exports = {
     assert.strictEqual(hl.lineLoops([[A, B], [B, A]]).length, 0);   // back and forth encloses nothing
     assert.strictEqual(hl.lineLoops([[A, B], [C, D], [D, A], [B, C]]).length, 1);   // order does not matter
   },
+  'lineLoops: two loops sharing a line each come out as their own small loop': () => {
+    const E = [-4, 2];   // triangle A-B-C, then triangle A-C-E on the shared line C-A
+    const loops = hl.lineLoops([[A, B], [B, C], [C, A], [C, E], [E, A]]);
+    assert.strictEqual(loops.length, 2);
+    assert.deepStrictEqual(loops.map(l => l.length), [3, 3]);
+  },
+  'lineLoops and loopCentre: a loop whose lines cross (a bow tie) still gets a ring, at the middle of its dots': () => {
+    const bow = [[[0, 0], [2, 2]], [[2, 2], [2, 0]], [[2, 0], [0, 2]], [[0, 2], [0, 0]]];
+    const loops = hl.lineLoops(bow);
+    assert.strictEqual(loops.length, 1);
+    assert.deepStrictEqual(hl.loopCentre(loops[0]), [1, 1]);
+    const lopsided = hl.loopCentre([[0, 0], [10, 10], [10, 0], [0, 9]]);
+    assert.ok(lopsided[0] >= 0 && lopsided[0] <= 10 && lopsided[1] >= 0 && lopsided[1] <= 10);
+    assert.deepStrictEqual(hl.loopCentre([[0, 0], [4, 0], [4, 4], [0, 4]]), [2, 2]);   // a plain loop: the centre of its area
+    assert.strictEqual(hl.lineLoops([[[0, 0], [1, 1]], [[1, 1], [2, 2]], [[2, 2], [0, 0]]]).length, 0);   // dots in a row enclose nothing
+  },
   'destLines: each portal in the lines with a known destination, once': () => {
     const dest = { '0,0': [50, 60, 'AAA', 'BBB'], '9,9': [1, 2, 'CCC', 'DDD'] };
     assert.deepStrictEqual(hl.destLines([[A, B], [B, A]], dest), [[A, [50, 60]]]);
