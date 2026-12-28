@@ -245,8 +245,8 @@
   // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, hover { from: [gx, gy], to: [gx, gy] } for a
   // hovered portal with a known destination, allPortals: every portal, shown or not (for line colors), segs: the lines the player joined ([[gx, gy], [gx, gy]] each), end: the dot
   // the next line starts from, hoverLine: the index in segs under the mouse (or -1), dests: [[portal], [destination]]
-  // for portal destination lines, and hullR: the radius in rooms of the white ring drawn at the centre of each closed
-  // loop in segs. The ring is fixed to the map, so it grows as the map zooms in, and is drawn at every zoom. Everything
+  // for portal destination lines, and hullR: the radius in rooms of the white ring drawn at the centre of the first
+  // closed loop in segs (the average of its outer convex hull's corners). The ring is fixed to the map, so it grows as the map zooms in, and is drawn at every zoom. Everything
   // else only below zoom 120 (where the page draws no labels): towers in one red fill, portals in one blue fill; a
   // hovered portal adds a line to its destination and a ring there.
   hl.drawMarkers = function (g, d, v) {
@@ -259,9 +259,9 @@
     function ringAt(p, c, r) { p.moveTo(c[0] + r, c[1]); p.arc(c[0], c[1], r, 0, 2 * Math.PI); }
     function hullCircles() {
       if (!segs.length || !d.hullR) return;
-      var ring = new Path2D(), n = 0, r = Math.max(3, d.hullR * s);
-      hl.lineLoops(segs).forEach(function (loop) { ringAt(ring, at(hl.loopCentre(loop)), r); n++; });
-      if (!n) return;
+      var loop = hl.lineLoops(segs)[0], ring = new Path2D(), r = Math.max(3, d.hullR * s);
+      if (!loop) return;
+      ringAt(ring, at(hl.hullCentre(loop)), r);
       g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(ring);
       g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(ring);
     }
@@ -329,7 +329,7 @@
 
   // The closed loops among the lines ([[gx, gy], [gx, gy]] each), as dot lists: each line that joins two dots already
   // connected by earlier lines closes the shortest loop through them. The same line twice, back and forth, or dots in
-  // a row enclose nothing.
+  // a row enclose nothing, but a loop whose lines cross is still a loop.
   hl.lineLoops = function (segs) {
     var adj = {}, pt = {}, seen = {}, out = [];
     function key(c) { return c[0] + ',' + c[1]; }
@@ -351,46 +351,31 @@
       if (a === b || seen[e]) return;
       seen[e] = true; pt[a] = sg[0]; pt[b] = sg[1];
       var loop = route(a, b);
-      if (loop && loop.length >= 3 && (Math.abs(hl.polygonArea(loop)) > 1e-9 || selfCrossing(loop))) out.push(loop);
+      if (loop && hl.convexHull(loop).length >= 3) out.push(loop);
       (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a);
     });
     return out;
   };
-  // Whether a closed polygon's sides cross each other (a bow tie or figure eight).
-  function selfCrossing(pts) {
-    function side(p, q, r) { var v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return v > 0 ? 1 : v < 0 ? -1 : 0; }
-    var n = pts.length;
-    for (var i = 0; i < n; i++) {
-      for (var j = i + 2; j < n; j++) {
-        if (i === 0 && j === n - 1) continue;
-        var a = pts[i], b = pts[(i + 1) % n], c = pts[j], d = pts[(j + 1) % n];
-        if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
-      }
+  // The corners of the convex hull around [x, y] points, anticlockwise on screen (points on a side are not corners).
+  hl.convexHull = function (pts) {
+    var p = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }), lower = [], upper = [];
+    function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    p.forEach(function (q) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+      lower.push(q);
+    });
+    for (var i = p.length - 1; i >= 0; i--) {
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p[i]) <= 0) upper.pop();
+      upper.push(p[i]);
     }
-    return false;
-  }
-  // Where a loop's ring goes: the centre of its area, or for a loop whose sides cross, the middle of its dots.
-  hl.loopCentre = function (pts) {
-    if (!selfCrossing(pts)) return hl.polygonCentre(pts);
-    var x = 0, y = 0;
-    pts.forEach(function (p) { x += p[0]; y += p[1]; });
-    return [x / pts.length, y / pts.length];
+    return lower.slice(0, -1).concat(upper.slice(0, -1));
   };
-  hl.polygonArea = function (pts) {
-    var a = 0;
-    for (var i = 0; i < pts.length; i++) { var p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
-    return a / 2;
+  // Where a loop's ring goes: the average of its outer convex hull's corners, whether or not its lines cross.
+  hl.hullCentre = function (pts) {
+    var h = hl.convexHull(pts), x = 0, y = 0;
+    h.forEach(function (p) { x += p[0]; y += p[1]; });
+    return [x / h.length, y / h.length];
   };
-  // The centre of the area a closed polygon of [x, y] points encloses (its centroid).
-  hl.polygonCentre = function (pts) {
-    var a = hl.polygonArea(pts), cx = 0, cy = 0;
-    for (var i = 0; i < pts.length; i++) {
-      var p = pts[i], q = pts[(i + 1) % pts.length], f = p[0] * q[1] - q[0] * p[1];
-      cx += (p[0] + q[0]) * f; cy += (p[1] + q[1]) * f;
-    }
-    return [cx / (6 * a), cy / (6 * a)];
-  };
-
   // The joined lines: { segs: [[[gx, gy], [gx, gy]], ...] in the order they were drawn, end: the dot the next line
   // starts from, or null }. These helpers return a new value and leave the one given alone.
   function same(p, q) { return !!p && !!q && p[0] === q[0] && p[1] === q[1]; }

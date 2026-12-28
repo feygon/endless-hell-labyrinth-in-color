@@ -38,7 +38,7 @@ module.exports = {
     const square = [[A, B], [B, C], [C, D], [D, A]];
     const loops = hl.lineLoops(square);
     assert.strictEqual(loops.length, 1);
-    assert.deepStrictEqual(hl.polygonCentre(loops[0]), [2, 2]);
+    assert.deepStrictEqual(hl.hullCentre(loops[0]), [2, 2]);
     assert.strictEqual(hl.lineLoops(hl.removeLine({ segs: square, end: A }, 1).segs).length, 0);
     assert.strictEqual(hl.lineLoops([[A, B], [B, A]]).length, 0);   // back and forth encloses nothing
     assert.strictEqual(hl.lineLoops([[A, B], [C, D], [D, A], [B, C]]).length, 1);   // order does not matter
@@ -49,15 +49,15 @@ module.exports = {
     assert.strictEqual(loops.length, 2);
     assert.deepStrictEqual(loops.map(l => l.length), [3, 3]);
   },
-  'lineLoops and loopCentre: a loop whose lines cross (a bow tie) still gets a ring, at the middle of its dots': () => {
+  'lineLoops: a loop whose lines cross (a bow tie) is still a loop; dots in a row are not': () => {
     const bow = [[[0, 0], [2, 2]], [[2, 2], [2, 0]], [[2, 0], [0, 2]], [[0, 2], [0, 0]]];
-    const loops = hl.lineLoops(bow);
-    assert.strictEqual(loops.length, 1);
-    assert.deepStrictEqual(hl.loopCentre(loops[0]), [1, 1]);
-    const lopsided = hl.loopCentre([[0, 0], [10, 10], [10, 0], [0, 9]]);
-    assert.ok(lopsided[0] >= 0 && lopsided[0] <= 10 && lopsided[1] >= 0 && lopsided[1] <= 10);
-    assert.deepStrictEqual(hl.loopCentre([[0, 0], [4, 0], [4, 4], [0, 4]]), [2, 2]);   // a plain loop: the centre of its area
-    assert.strictEqual(hl.lineLoops([[[0, 0], [1, 1]], [[1, 1], [2, 2]], [[2, 2], [0, 0]]]).length, 0);   // dots in a row enclose nothing
+    assert.strictEqual(hl.lineLoops(bow).length, 1);
+    assert.strictEqual(hl.lineLoops([[[0, 0], [1, 1]], [[1, 1], [2, 2]], [[2, 2], [0, 0]]]).length, 0);
+  },
+  'hullCentre: the average of the corners of the outer convex hull, crossing or not': () => {
+    assert.deepStrictEqual(hl.hullCentre([[0, 0], [2, 2], [2, 0], [0, 2]]), [1, 1]);   // bow tie
+    assert.deepStrictEqual(hl.hullCentre([[0, 0], [6, 0], [3, 1], [6, 6], [0, 6]]), [3, 3]);   // the dent at (3, 1) is inside the hull
+    assert.deepStrictEqual(hl.hullCentre([[0, 0], [4, 0], [2, 1], [4, 4], [2, 4], [0, 4]]), [2, 2]);   // (2, 4) lies on the hull's side, not a corner
   },
   'byElement: only the dots in rooms of the chosen elements; none chosen shows them all': () => {
     const el = c => c[0];   // the test's element of a dot: its x
