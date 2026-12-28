@@ -3,7 +3,7 @@
 // only if its feature is on too. Names are prefixed hl_ because imported names share one namespace.
 
 // Major.minor; every page script carries the same value as BUILT_FOR.
-string HL_VERSION = "1.5.1";
+string HL_VERSION = "1.5.5";
 
 // Every switch, features before their parts, in the order the settings page and status show them.
 string[int] HL_SWITCHES = {
@@ -23,6 +23,19 @@ string hl_colored_title() {
 	string word = "COLOR", out = "";
 	for i from 0 to 4 out += "<span style=\"color:" + colors[i] + "\">" + substring(word, i, i + 1) + "</span>";
 	return "Endless Hell Labyrinth - IN " + out;
+}
+
+// The switches the map page's "Turn this off" button may switch off (towers and portals only), each once.
+string[int] hl_page_off_names(string requested) {
+	string[int] out;
+	boolean[string] seen;
+	foreach i, word in split_string(requested, " ") {
+		if ((word == "towers" || word == "portals") && !(seen contains word)) {
+			seen[word] = true;
+			out[count(out)] = word;
+		}
+	}
+	return out;
 }
 
 // A button-styled link from the settings page to the labyrinth map.

@@ -43,7 +43,8 @@ void hl_handle_action(string action, string pos) {
 // The scripts for the top of the page: settings, the shared helper, and the patches that must be in place
 // before the page draws (find colors, copied links).
 string hl_head_scripts(boolean show_now) {
-	string out = "<script>window.hellLabyrinthSettings = " + hl_settings_json(show_now) + ";</script>"
+	// hellLabyrinthPwd: the session's password hash (the page has it too), for the map's "Turn this off" request.
+	string out = "<script>window.hellLabyrinthSettings = " + hl_settings_json(show_now) + "; window.hellLabyrinthPwd = \"" + my_hash() + "\";</script>"
 		+ hl_script_tag("common.js");
 	if (hl_is_on("finds")) out += hl_script_tag("finds.js");
 	if (hl_is_on("links")) out += hl_script_tag("links.js");
