@@ -9,7 +9,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.4.29';
+var BUILT_FOR = '1.5.0';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -182,12 +182,14 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
   function renderBookmarklets(doc, root) {
     root.appendChild(element(doc, 'h3', 'Bookmarklets'));
     root.appendChild(element(doc, 'p', 'Here are a few useful bookmarklets I\u2019ve been using to mine. To use them, right-click (or long-press)'
-      + ' and copy link address, then create a new bookmark, copy this into the URL, and set the name to Sort & Color or Execute.'));
-    root.appendChild(element(doc, 'p', 'Then, open a Pile of <element> gems, and hit Sort & Color to sort & color them, then Execute to'
-      + ' autoMAGICally open the top link, then Execute again to pick it up and come back to the list.'));
+      + ' and copy link address, then create a new bookmark, copy this into the URL, and set the name to Install gem words, Sort & Color or Execute.'));
+    root.appendChild(element(doc, 'p', 'Run Install gem words once in each browser first. Then, open a Pile of <element> gems, and hit Sort & Color to'
+      + ' sort & color them, then Execute to autoMAGICally open the top link, then Execute again to pick it up and come back to the list.'
+      + ' On a Meat Mound, Execute opens the first entry and carves some out.'));
     var table = element(doc, 'table');
-    [['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element, tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open)'],
-     ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up or Again when offered, otherwise the farthest entry of the open list']]
+    [['bookmarklet_install_gem_words.txt', 'Install gem words', 'run once per browser before Sort & Color: stores the room-word lists it uses to tell each room\u2019s element'],
+     ['bookmarklet_sort_color.txt', 'Sort & Color', 'colors each list\u2019s rooms by element (both of a room\u2019s first two words must agree), tags them with element and distance, sorts the farthest first and pins the farthest (keeps doing so while the page is open); leaves the Meat Mound list alone'],
+     ['bookmarklet_execute.txt', 'Execute', 'one game action per click: Pick them up, Carve Some Out or Again when offered; on the Meat Mound list, its first entry; otherwise the farthest entry of the open list']]
       .forEach(function (b) {
         var row = element(doc, 'tr'), cell = element(doc, 'td'), link = element(doc, 'a', b[1]);
         link.href = '#';

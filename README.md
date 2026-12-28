@@ -33,8 +33,11 @@ or `hell_labyrinth uninstall [<reason>]`, if you want to tell me what's up.
 | Element colors | In accessible mode, links under "Hellish Area to Fight" in red (Hot), blue (Cold), dark gray (Spooky), green (Stench) and purple (Sleaze); hover for the element's name |
 | Colored finds | Each kind of find in its own color; a Giant Vein of Gems is red until you mine it for the day, then burnt orange |
 | Finds when zoomed out | Finds and "Dig through" stay visible below the zoom where the map stops drawing labels: text, then dots, then specks; towers and unusual finds are big red dots |
-| Initials report | An "Initials" link lists, first, the newest Giant Veins of Gems (5 of each element, with when each was first seen; press Refresh or F5 to catch new ones), then the rooms whose three words have your initials in any order, with each room's element, position and distance; plus the farthest tub of each type, unusual finds, and a table of the 26 kinds of room and the item each gives. In "More letters", ALT-O lists the Orphanages whose other two words start with two of A, L, T (ALO, ATO, LTO). Every section folds (closed ones stay closed), and the bottom offers two bookmarklets to drag to your bookmarks bar: Sort & Color and Execute. It opens by itself once a day |
+| Initials report | An "Initials" link lists, first, the newest Giant Veins of Gems (5 of each element, with when each was first seen; press Refresh or F5 to catch new ones), then the rooms whose three words have your initials in any order, with each room's element, position and distance; plus the farthest tub of each type, unusual finds, and a table of the 26 kinds of room and the item each gives. In "More letters", ALT-O lists the Orphanages whose other two words start with two of A, L, T (ALO, ATO, LTO). Every section folds (closed ones stay closed), and the bottom offers three bookmarklets to drag to your bookmarks bar: Install gem words (once per browser), Sort & Color and Execute. It opens by itself once a day |
 | Shareable links | "Copy link" gives a kingdomofloathing.com address that works for other players |
+| Guard towers and portals | Below zoom 120, a red dot for every guard tower (defeated ones included) and a blue dot for every portal. Hover one for its room and element, and for a portal, where it leads (all 43, from the community's spadework) |
+| Lines | Click tower and portal dots to join them, and click a line to remove it. Undo, Clear and Destinations (a dashed line from each joined portal to where it leads) sit at the map's left edge; the first closed loop gets a ring at its center; the Show buttons limit the dots to the elements you pick. Saved in your browser |
+| Grid | Lighter red lines between dug rooms from zoom 6 up, with or without the outline (off by default) |
 
 **Your letters** are the first three *different* letters of your character name: Unnoterg is U.N.O., not U.N.N. A room's three words never share a first letter, so a set with a repeated letter could never match. Extra sets for alts follow the same rule.
 
@@ -42,7 +45,7 @@ or `hell_labyrinth uninstall [<reason>]`, if you want to tell me what's up.
 
 ## Settings
 
-Every feature and its parts can be switched off, and each kind of find can be hidden when zoomed out (it still shows in the map's own labels up close) or given your own color. Pick **HellLabyrinth** from the relay browser's script menu, or use the gCLI. Settings are per character.
+Every feature and its parts can be switched off, and each kind of find can be hidden when zoomed out (it still shows in the map's own labels up close) or given your own color. Pick **HellLabyrinth** from the relay browser's script menu (its **To The Endless Hell Labyrinth** button opens the map), or use the gCLI. Settings are per character.
 
 ```
 hell_labyrinth help                      this list
@@ -62,7 +65,7 @@ hell_labyrinth colors reset              every find back to its default color
 
 Features and parts:
   outline   outline.ticks   outline.glow   outline.close
-  colors    finds    links
+  colors    finds    links    grid    towers    portals
   zoomed    zoomed.reddots   zoomed.digthrough
   initials  initials.farthest   initials.unusual   initials.autoopen
 ```
