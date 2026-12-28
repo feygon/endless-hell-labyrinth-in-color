@@ -10,7 +10,7 @@
 // corners: a tower dot's size when the whole map fits on screen, fixed to the map so it grows as the map zooms in,
 // and drawn at every zoom (also at 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
 // The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser).
-var BUILT_FOR = '1.4.27';
+var BUILT_FOR = '1.4.28';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -128,13 +128,14 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
   bar.style.cssText = 'position:fixed;z-index:30;display:none;background:#1a1a1a;color:#dcdcdc;border:1px solid #666;'
     + 'padding:3px 6px;font:12px Arial,sans-serif';
   var showRow = document.createElement('div'), lineRow = document.createElement('div');
-  lineRow.style.marginTop = '3px';
-  showRow.appendChild(document.createTextNode('Show: '));
-  lineRow.appendChild(document.createTextNode('Lines: '));
+  // One narrow column at the map's left edge: a label, then its buttons one per line.
+  lineRow.style.marginTop = '6px';
+  showRow.appendChild(document.createTextNode('Show:'));
+  lineRow.appendChild(document.createTextNode('Lines:'));
   bar.appendChild(showRow); bar.appendChild(lineRow);
   function button(text, fn, row) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = text;
-    b.style.cssText = 'margin-left:4px;background:#333;color:#dcdcdc;border:1px solid #666;cursor:pointer';
+    b.style.cssText = 'display:block;width:100%;margin-top:3px;text-align:left;background:#333;color:#dcdcdc;border:1px solid #666;cursor:pointer';
     b.addEventListener('click', function (ev) { ev.stopPropagation(); fn(); });
     (row || lineRow).appendChild(b);
     return b;
