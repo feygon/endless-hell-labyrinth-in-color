@@ -9,7 +9,7 @@
 // that copy from saving the page's mode (localStorage "c26acc"), so the player's own page keeps its mode.
 // When the settings say showNow (once a day), the report also opens by itself: as a popup if the browser allows
 // one without a click, otherwise as a panel on the map.
-var BUILT_FOR = '1.5.2';
+var BUILT_FOR = '1.5.3';
 
 // The initials of a room name ("The Gas-Fired Napalm Orphanage (1)" -> "GNO").
 function initialsOf(name) {
@@ -186,15 +186,16 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     ['Y', 'Yurt', 'ultraconcentrated patchouli oil', 'Yurts'], ['Z', 'Ziggurat', 'blood of the damned', 'Ziggurats']];
   function zoneOf(letter) { return ZONES.filter(function (z) { return z[0] === letter; })[0]; }
 
-  // A link holding a bookmarklet's code (fetched from its file), for copying, not clicking.
-  function bookmarkletLink(doc, b) {
-    var link = element(doc, 'a', b[1]);
+  // A link holding a bookmarklet's code (fetched from its file). For copying (a click does nothing), or, with run,
+  // for clicking: the click runs the bookmarklet on this page (nothing happens until its code has arrived).
+  function bookmarkletLink(doc, b, run) {
+    var link = element(doc, 'a', b[1]), ready = false;
     link.href = '#';
-    link.title = b[2] + '. Right-click (or long-press) and copy link address.';
-    link.onclick = function () { return false; };
+    link.title = b[2] + (run ? '. Click to run it here.' : '. Right-click (or long-press) and copy link address.');
+    link.onclick = function () { return run && ready; };
     fetch(location.origin + '/hell_labyrinth/' + b[0] + '?v=' + BUILT_FOR)
       .then(function (r) { return r.ok ? r.text() : ''; })
-      .then(function (code) { if (code.trim().indexOf('javascript:') === 0) link.href = code.trim(); });
+      .then(function (code) { if (code.trim().indexOf('javascript:') === 0) { link.href = code.trim(); ready = true; } });
     return link;
   }
   // Bookmarklets players can drag to their bookmarks bar (the code is in text files beside this script).
@@ -710,7 +711,20 @@ else hl.start('initials.js', BUILT_FOR, [], function () {
     var note = element(document, 'span', ' (right-click a link, Copy link address, and paste it as a new bookmark\u2019s URL; run Install gem words once per browser first)');
     note.style.opacity = '0.75';
     row.appendChild(note);
+    // A second line whose links run when clicked, on this page.
+    var runRow = element(document, 'p');
+    runRow.id = 'hlbookmarkletsrun';
+    runRow.appendChild(element(document, 'b', 'Run them here: '));
+    BOOKMARKLETS.forEach(function (b, i) {
+      if (i) runRow.appendChild(document.createTextNode(' \u00b7 '));
+      runRow.appendChild(bookmarkletLink(document, b, true));
+    });
+    var runNote = element(document, 'span', ' (click to run. Execute works on the list you have open: open a list, such as a Pile of'
+      + ' gems, and sort it with Sort & Color first, and Execute clicks the first entry in it)');
+    runNote.style.opacity = '0.75';
+    runRow.appendChild(runNote);
     acc.insertBefore(row, intro ? intro.nextSibling : acc.firstChild);
+    acc.insertBefore(runRow, row.nextSibling);
   }
 
   function start() {
