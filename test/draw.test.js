@@ -7,7 +7,7 @@ const hl = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common
 global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc() { this.n++; } };
 function ctx() {
   const c = { fills: [], strokes: 0, texts: 0 };
-  ['setTransform', 'clearRect', 'save', 'restore', 'strokeText'].forEach(m => { c[m] = () => {}; });
+  ['setTransform', 'clearRect', 'save', 'restore', 'strokeText', 'setLineDash'].forEach(m => { c[m] = () => {}; });
   c.fillText = () => { c.texts++; };
   c.fill = p => { c.fills.push(p.n); };
   c.styles = [];
@@ -36,22 +36,16 @@ module.exports = {
     assert.ok(g.strokes >= 2);
   },
   'markers: tower lines join the clicked towers in order, one segment per step': () => {
-    const g = ctx(); hl.drawMarkers(g, { towers: [[1, 1], [5, 5], [9, 1]], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[1, 1], [5, 5], [9, 1]] }, view(30));
+    const g = ctx(); hl.drawMarkers(g, { towers: [[1, 1], [5, 5], [9, 1]], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [[[1, 1], [5, 5]], [[5, 5], [9, 1]]] }, view(30));
     assert.ok(g.strokes >= 2);
   },
   'lines: portal-to-portal segments blue, tower and mixed segments red': () => {
     const g = ctx();
-    hl.drawMarkers(g, { towers: [[1, 1]], portals: [[3, 3], [5, 5]], towerColor: '#e00', portalColor: '#26f', path: [[3, 3], [5, 5], [1, 1]] }, view(30));
+    hl.drawMarkers(g, { towers: [[1, 1]], portals: [[3, 3], [5, 5]], towerColor: '#e00', portalColor: '#26f', segs: [[[3, 3], [5, 5]], [[5, 5], [1, 1]]] }, view(30));
     assert.ok(g.styles.includes('#26f') && g.styles.includes('#e00'));
     const h = ctx();
-    hl.drawMarkers(h, { towers: [[1, 1], [2, 2]], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[1, 1], [2, 2]] }, view(30));
+    hl.drawMarkers(h, { towers: [[1, 1], [2, 2]], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [[[1, 1], [2, 2]]] }, view(30));
     assert.ok(!h.styles.includes('#26f'));
-  },
-  'closedLoops: each return to an earlier dot closes a loop; an open path has none': () => {
-    assert.deepStrictEqual(hl.closedLoops([[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]), [[[0, 0], [4, 0], [4, 4], [0, 4]]]);
-    assert.deepStrictEqual(hl.closedLoops([[0, 0], [4, 0], [4, 4]]), []);
-    assert.strictEqual(hl.closedLoops([[0, 0], [2, 0], [2, 2], [0, 0], [5, 5], [6, 5], [5, 6], [5, 5]]).length, 2);
-    assert.deepStrictEqual(hl.closedLoops([[0, 0], [3, 3], [0, 0]]), []);   // back and forth encloses nothing
   },
   'polygonCentre: the centre of the enclosed area': () => {
     assert.deepStrictEqual(hl.polygonCentre([[0, 0], [4, 0], [4, 4], [0, 4]]), [2, 2]);
@@ -59,20 +53,34 @@ module.exports = {
   },
   'markers: the loop circle is fixed to the map (radius hullR rooms), so it grows with the zoom': () => {
     let r = 0; global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc(x, y, rr) { this.n++; r = rr; } };
-    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]], hullR: 3 };
+    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [[[0, 0], [4, 0]], [[4, 0], [4, 4]], [[4, 4], [0, 4]], [[0, 4], [0, 0]]], hullR: 3 };
     hl.drawMarkers(ctx(), d, view(200)); assert.strictEqual(r, 600);
     hl.drawMarkers(ctx(), d, view(2)); assert.strictEqual(r, 6);
     global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc() { this.n++; } };
   },
   'markers: a closed loop gets a circle at its centre, even at zoom 120 and up': () => {
-    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]], hullR: 3 };
+    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [[[0, 0], [4, 0]], [[4, 0], [4, 4]], [[4, 4], [0, 4]], [[0, 4], [0, 0]]], hullR: 3 };
     const g = ctx(); hl.drawMarkers(g, d, view(200)); assert.ok(g.strokes >= 2 && g.styles.includes('#fff'));
-    const h = ctx(); hl.drawMarkers(h, Object.assign({}, d, { path: [[0, 0], [4, 0], [4, 4]] }), view(200)); assert.strictEqual(h.strokes, 0);
+    const h = ctx(); hl.drawMarkers(h, Object.assign({}, d, { segs: [[[0, 0], [4, 0]], [[4, 0], [4, 4]]] }), view(200)); assert.strictEqual(h.strokes, 0);
   },
-  'addToPath adds a tower, but not the same one twice in a row': () => {
-    assert.deepStrictEqual(hl.addToPath([[1, 1]], [5, 5]), [[1, 1], [5, 5]]);
-    assert.deepStrictEqual(hl.addToPath([[1, 1]], [1, 1]), [[1, 1]]);
-    assert.deepStrictEqual(hl.addToPath([], [2, 3]), [[2, 3]]);
+  'lines: the hovered line is drawn again in yellow on top': () => {
+    const d = { towers: [[1, 1], [5, 5]], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [[[1, 1], [5, 5]]] };
+    const g = ctx(); hl.drawMarkers(g, d, view(30)); assert.ok(!g.styles.includes('#ffeb3b'));
+    const h = ctx(); hl.drawMarkers(h, Object.assign({ hoverLine: 0 }, d), view(30)); assert.strictEqual(h.styles[h.styles.length - 1], '#ffeb3b');
+  },
+  'lines: the dot the next line starts from gets a white ring': () => {
+    const d = { towers: [[1, 1]], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [] };
+    const g = ctx(); hl.drawMarkers(g, d, view(30)); const before = g.strokes;
+    const h = ctx(); hl.drawMarkers(h, Object.assign({ end: [1, 1] }, d), view(30));
+    assert.strictEqual(h.strokes, before + 2); assert.strictEqual(h.styles[h.styles.length - 1], '#fff');
+  },
+  'lines: destination lines are dashed blue with a ring where they lead': () => {
+    let dashes = [];
+    const d = { towers: [], portals: [[3, 3]], towerColor: '#e00', portalColor: '#26f', segs: [] };
+    const g = ctx(); g.setLineDash = a => { dashes.push(a.length); }; hl.drawMarkers(g, d, view(30)); assert.strictEqual(g.strokes, 1);
+    const h = ctx(); h.setLineDash = a => { dashes.push(a.length); };
+    hl.drawMarkers(h, Object.assign({ dests: [[[3, 3], [50, 60]]] }, d), view(30));
+    assert.ok(h.strokes >= 3 && h.styles.includes('#26f')); assert.ok(dashes.includes(2) && dashes[dashes.length - 1] === 0);
   },
   'no markers from zoom 120 up, or with no data': () => {
     let g = ctx(); hl.drawMarkers(g, { towers: [[1, 1]], portals: [[2, 2]], towerColor: '#e00', portalColor: '#26f' }, view(120)); assert.strictEqual(g.fills.length, 0);

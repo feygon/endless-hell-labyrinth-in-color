@@ -1,0 +1,51 @@
+const assert = require('node:assert');
+const path = require('path');
+const hl = require(path.join(__dirname, '..', 'relay', 'hell_labyrinth', 'common.js'));
+
+const A = [0, 0], B = [4, 0], C = [4, 4], D = [0, 4];
+
+module.exports = {
+  'linesFromPath: the old saved path becomes one line per step, ending at its last dot': () => {
+    assert.deepStrictEqual(hl.linesFromPath([A, B, C]), { segs: [[A, B], [B, C]], end: C });
+    assert.deepStrictEqual(hl.linesFromPath([A]), { segs: [], end: A });
+    assert.deepStrictEqual(hl.linesFromPath(null), { segs: [], end: null });
+    assert.deepStrictEqual(hl.linesFromPath([A, A, B]), { segs: [[A, B]], end: B });
+  },
+  'addLine: a click joins the last dot to the new one; the first click only sets where lines start': () => {
+    let l = hl.addLine({ segs: [], end: null }, A);
+    assert.deepStrictEqual(l, { segs: [], end: A });
+    l = hl.addLine(l, B);
+    assert.deepStrictEqual(l, { segs: [[A, B]], end: B });
+    assert.deepStrictEqual(hl.addLine(l, B), l);   // the same dot twice adds nothing
+  },
+  'undoLine: takes back the newest line left, and lines start again from its first dot': () => {
+    assert.deepStrictEqual(hl.undoLine({ segs: [[A, B], [B, C]], end: C }), { segs: [[A, B]], end: B });
+    assert.deepStrictEqual(hl.undoLine({ segs: [], end: A }), { segs: [], end: null });
+  },
+  'removeLine: drops one line, so Undo no longer reaches it; the next click still starts from the last dot': () => {
+    const l = hl.removeLine({ segs: [[A, B], [B, C], [C, D]], end: D }, 1);
+    assert.deepStrictEqual(l, { segs: [[A, B], [C, D]], end: D });
+    assert.deepStrictEqual(hl.undoLine(l), { segs: [[A, B]], end: C });
+  },
+  'lineAt: the line within 6 px of the mouse, else -1': () => {
+    const v = { b0: 0, b1: 0, s: 10 }, segs = [[A, B], [B, C]];   // A-B runs from (5, 5) to (45, 5) on screen
+    assert.strictEqual(hl.lineAt(segs, 25, 9, v), 0);
+    assert.strictEqual(hl.lineAt(segs, 49, 25, v), 1);
+    assert.strictEqual(hl.lineAt(segs, 25, 25, v), -1);
+    assert.strictEqual(hl.lineAt(segs, 60, 5, v), -1);   // past the end of the line
+  },
+  'lineLoops: any closed loop among the lines left; breaking it removes it': () => {
+    const square = [[A, B], [B, C], [C, D], [D, A]];
+    const loops = hl.lineLoops(square);
+    assert.strictEqual(loops.length, 1);
+    assert.deepStrictEqual(hl.polygonCentre(loops[0]), [2, 2]);
+    assert.strictEqual(hl.lineLoops(hl.removeLine({ segs: square, end: A }, 1).segs).length, 0);
+    assert.strictEqual(hl.lineLoops([[A, B], [B, A]]).length, 0);   // back and forth encloses nothing
+    assert.strictEqual(hl.lineLoops([[A, B], [C, D], [D, A], [B, C]]).length, 1);   // order does not matter
+  },
+  'destLines: each portal in the lines with a known destination, once': () => {
+    const dest = { '0,0': [50, 60, 'AAA', 'BBB'], '9,9': [1, 2, 'CCC', 'DDD'] };
+    assert.deepStrictEqual(hl.destLines([[A, B], [B, A]], dest), [[A, [50, 60]]]);
+    assert.deepStrictEqual(hl.destLines([], dest), []);
+  }
+};

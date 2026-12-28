@@ -242,25 +242,25 @@
     }
   };
 
-  // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, and hover { from: [gx, gy], to: [gx, gy] }
-  // for a hovered portal with a known destination, path: the dots the player joined, in click order, and hullR: the
-  // radius in rooms of the white ring drawn at the centre of each closed loop in the path. The ring is fixed to the
-  // map, so it grows as the map zooms in, and is drawn at every zoom. Big dots below zoom 120 (where the page draws no labels): towers
-  // in one red fill, portals in one blue fill; a hovered portal adds a line to its destination and a ring there.
+  // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, hover { from: [gx, gy], to: [gx, gy] } for a
+  // hovered portal with a known destination, segs: the lines the player joined ([[gx, gy], [gx, gy]] each), end: the dot
+  // the next line starts from, hoverLine: the index in segs under the mouse (or -1), dests: [[portal], [destination]]
+  // for portal destination lines, and hullR: the radius in rooms of the white ring drawn at the centre of each closed
+  // loop in segs. The ring is fixed to the map, so it grows as the map zooms in, and is drawn at every zoom. Everything
+  // else only below zoom 120 (where the page draws no labels): towers in one red fill, portals in one blue fill; a
+  // hovered portal adds a line to its destination and a ring there.
   hl.drawMarkers = function (g, d, v) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, v.w, v.h);
     if (!d) return;
     g.setTransform(v.k, 0, 0, v.k, 0, 0);
-    var s = v.s;
+    var s = v.s, segs = d.segs || [];
     function at(c) { return [v.b0 + (c[0] + 0.5) * s, v.b1 + (c[1] + 0.5) * s]; }
+    function ringAt(p, c, r) { p.moveTo(c[0] + r, c[1]); p.arc(c[0], c[1], r, 0, 2 * Math.PI); }
     function hullCircles() {
-      if (!d.path || !d.hullR) return;
+      if (!segs.length || !d.hullR) return;
       var ring = new Path2D(), n = 0, r = Math.max(3, d.hullR * s);
-      hl.closedLoops(d.path).forEach(function (loop) {
-        var c = at(hl.polygonCentre(loop));
-        ring.moveTo(c[0] + r, c[1]); ring.arc(c[0], c[1], r, 0, 2 * Math.PI); n++;
-      });
+      hl.lineLoops(segs).forEach(function (loop) { ringAt(ring, at(hl.polygonCentre(loop)), r); n++; });
       if (!n) return;
       g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(ring);
       g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(ring);
@@ -269,50 +269,90 @@
     function dots(list, color) {
       if (!list || !list.length) return;
       var p = new Path2D();
-      for (var n = 0; n < list.length; n++) { var q = at(list[n]); p.moveTo(q[0] + 9, q[1]); p.arc(q[0], q[1], 9, 0, 2 * Math.PI); }
+      for (var n = 0; n < list.length; n++) ringAt(p, at(list[n]), 9);
       g.fillStyle = color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.fill(p); g.stroke(p);
     }
+    g.lineJoin = 'round'; g.lineCap = 'round';
     if (d.hover && d.hover.to) {
       var a = at(d.hover.from), z = at(d.hover.to), line = new Path2D(), ring = new Path2D();
       line.moveTo(a[0], a[1]); line.lineTo(z[0], z[1]);
-      ring.moveTo(z[0] + 13, z[1]); ring.arc(z[0], z[1], 13, 0, 2 * Math.PI);
+      ringAt(ring, z, 13);
       g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(line);
       g.strokeStyle = d.portalColor; g.lineWidth = 3; g.stroke(line); g.stroke(ring);
     }
-    if (d.path && d.path.length > 1) {
-      // Portal-to-portal segments in the portal blue; any segment touching a tower in the tower red.
+    if (d.dests && d.dests.length) {
+      // Where the joined portals lead: dashed blue, with a ring at each destination.
+      var dl = new Path2D(), dr = new Path2D();
+      d.dests.forEach(function (pair) {
+        var p0 = at(pair[0]), p1 = at(pair[1]);
+        dl.moveTo(p0[0], p0[1]); dl.lineTo(p1[0], p1[1]); ringAt(dr, p1, 13);
+      });
+      g.setLineDash([8, 6]);
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(dl);
+      g.strokeStyle = d.portalColor; g.lineWidth = 3; g.stroke(dl);
+      g.setLineDash([]);
+      g.stroke(dr);
+    }
+    if (segs.length) {
+      // Portal-to-portal lines in the portal blue; any line touching a tower in the tower red.
       var isPortal = {}, red = new Path2D(), blue = new Path2D(), all = new Path2D(), reds = 0, blues = 0;
       (d.portals || []).forEach(function (c) { isPortal[c[0] + ',' + c[1]] = true; });
-      for (var j = 1; j < d.path.length; j++) {
-        var c0 = d.path[j - 1], c1 = d.path[j], q0 = at(c0), q1 = at(c1);
-        var both = isPortal[c0[0] + ',' + c0[1]] && isPortal[c1[0] + ',' + c1[1]], seg = both ? blue : red;
+      segs.forEach(function (sg) {
+        var q0 = at(sg[0]), q1 = at(sg[1]);
+        var both = isPortal[sg[0][0] + ',' + sg[0][1]] && isPortal[sg[1][0] + ',' + sg[1][1]], seg = both ? blue : red;
         if (both) blues++; else reds++;
         seg.moveTo(q0[0], q0[1]); seg.lineTo(q1[0], q1[1]);
         all.moveTo(q0[0], q0[1]); all.lineTo(q1[0], q1[1]);
-      }
-      g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(all);
+      });
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.stroke(all);
       g.lineWidth = 3;
       if (reds) { g.strokeStyle = d.towerColor; g.stroke(red); }
       if (blues) { g.strokeStyle = d.portalColor; g.stroke(blue); }
     }
     dots(d.portals, d.portalColor);
     dots(d.towers, d.towerColor);
+    if (d.end) {
+      // The dot the next line starts from.
+      var e = new Path2D(); ringAt(e, at(d.end), 13);
+      g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(e);
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(e);
+    }
     hullCircles();
+    var hv = d.hoverLine >= 0 && segs[d.hoverLine];
+    if (hv) {
+      // The line under the mouse (a click removes it).
+      var h0 = at(hv[0]), h1 = at(hv[1]), hp = new Path2D();
+      hp.moveTo(h0[0], h0[1]); hp.lineTo(h1[0], h1[1]);
+      g.strokeStyle = '#ffeb3b'; g.lineWidth = 5; g.stroke(hp);
+    }
   };
 
-  // The closed loops in a path of [gx, gy] dots: each return to a dot visited earlier in the current stretch closes
-  // the dots between as a loop (without the repeat); loops that enclose no area (back and forth) are left out.
-  hl.closedLoops = function (path) {
-    var out = [], seen = {}, start = 0;
-    for (var j = 0; j < path.length; j++) {
-      var k = path[j][0] + ',' + path[j][1];
-      if (k in seen) {
-        var loop = path.slice(seen[k], j);
-        if (loop.length >= 3 && Math.abs(hl.polygonArea(loop)) > 1e-9) out.push(loop);
-        seen = {}; start = j;
+  // The closed loops among the lines ([[gx, gy], [gx, gy]] each), as dot lists: each line that joins two dots already
+  // connected by earlier lines closes the loop through them. The same line twice, or back and forth, encloses nothing.
+  hl.lineLoops = function (segs) {
+    var adj = {}, pt = {}, seen = {}, out = [];
+    function key(c) { return c[0] + ',' + c[1]; }
+    function route(a, b) {
+      var prev = {}, q = [a];
+      prev[a] = null;
+      while (q.length) {
+        var u = q.shift();
+        if (u === b) break;
+        (adj[u] || []).forEach(function (w) { if (!(w in prev)) { prev[w] = u; q.push(w); } });
       }
-      seen[k] = j;
+      if (!(b in prev)) return null;
+      var r = [];
+      for (var k = b; k !== null; k = prev[k]) r.push(pt[k]);
+      return r;
     }
+    segs.forEach(function (sg) {
+      var a = key(sg[0]), b = key(sg[1]), e = a < b ? a + '|' + b : b + '|' + a;
+      if (a === b || seen[e]) return;
+      seen[e] = true; pt[a] = sg[0]; pt[b] = sg[1];
+      var loop = route(a, b);
+      if (loop) { if (loop.length >= 3 && Math.abs(hl.polygonArea(loop)) > 1e-9) out.push(loop); }
+      else { (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); }
+    });
     return out;
   };
   hl.polygonArea = function (pts) {
@@ -330,11 +370,52 @@
     return [cx / (6 * a), cy / (6 * a)];
   };
 
-  // The joined towers with one more: the same tower twice in a row adds nothing.
-  hl.addToPath = function (path, cell) {
-    var last = path[path.length - 1];
-    if (last && last[0] === cell[0] && last[1] === cell[1]) return path.slice();
-    return path.concat([cell]);
+  // The joined lines: { segs: [[[gx, gy], [gx, gy]], ...] in the order they were drawn, end: the dot the next line
+  // starts from, or null }. These helpers return a new value and leave the one given alone.
+  function same(p, q) { return !!p && !!q && p[0] === q[0] && p[1] === q[1]; }
+  // Lines from the 1.4.23 saved path (the dots in click order).
+  hl.linesFromPath = function (path) {
+    var out = { segs: [], end: null };
+    (Array.isArray(path) ? path : []).forEach(function (c) { out = hl.addLine(out, c); });
+    return out;
+  };
+  // A click on a dot: a line from the last dot to it (the first click only sets where lines start).
+  hl.addLine = function (lines, cell) {
+    if (same(lines.end, cell)) return { segs: lines.segs.slice(), end: lines.end };
+    return { segs: lines.end ? lines.segs.concat([[lines.end, cell]]) : lines.segs.slice(), end: cell };
+  };
+  // Undo: the newest line left goes, and the next line starts from its first dot.
+  hl.undoLine = function (lines) {
+    var last = lines.segs[lines.segs.length - 1];
+    return { segs: lines.segs.slice(0, -1), end: last ? last[0] : null };
+  };
+  // A click on a line: that line goes; the next line still starts from the last dot clicked.
+  hl.removeLine = function (lines, i) {
+    return { segs: lines.segs.filter(function (sg, j) { return j !== i; }), end: lines.end };
+  };
+  // The line (index in segs) within 6 px of the mouse at (px, py) in the map's CSS pixels, else -1. v as for markerAt.
+  hl.lineAt = function (segs, px, py, v) {
+    var best = -1, bestD = 36;
+    (segs || []).forEach(function (sg, i) {
+      var ax = v.b0 + (sg[0][0] + 0.5) * v.s, ay = v.b1 + (sg[0][1] + 0.5) * v.s;
+      var dx = (sg[1][0] - sg[0][0]) * v.s, dy = (sg[1][1] - sg[0][1]) * v.s, len = dx * dx + dy * dy;
+      var t = len ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) : 0;
+      var ex = ax + t * dx - px, ey = ay + t * dy - py, dd = ex * ex + ey * ey;
+      if (dd <= bestD) { bestD = dd; best = i; }
+    });
+    return best;
+  };
+  // Destination lines for the joined portals: [[portal], [destination]] for each dot in the lines that dest (portal
+  // "gx,gy" -> [ex, ey, ...], as hl.PORTALS) knows, once each, in the order the lines reach them.
+  hl.destLines = function (segs, dest) {
+    var out = [], done = {};
+    segs.forEach(function (sg) {
+      sg.forEach(function (c) {
+        var k = c[0] + ',' + c[1], to = dest[k];
+        if (to && !done[k]) { done[k] = true; out.push([c, [to[0], to[1]]]); }
+      });
+    });
+    return out;
   };
 
   // The marker (from list, { kind, gx, gy }) nearest the mouse at (px, py) in the map's CSS pixels, within reach of
