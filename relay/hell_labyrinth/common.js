@@ -261,9 +261,13 @@
       if (!segs.length || !d.hullR) return;
       var loop = hl.lineLoops(segs)[0], ring = new Path2D(), r = Math.max(3, d.hullR * s);
       if (!loop) return;
-      ringAt(ring, at(hl.hullCentre(loop)), r);
+      var c = at(hl.hullCentre(loop)), dot = new Path2D();
+      ringAt(ring, c, r);
       g.strokeStyle = '#222'; g.lineWidth = 4; g.stroke(ring);
       g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(ring);
+      // The exact center: a white dot a third of the ring's size, never over 4 px, so it stays a pin when zoomed in.
+      ringAt(dot, c, Math.min(r / 3, 4));
+      g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 1; g.fill(dot); g.stroke(dot);
     }
     if (s >= 120) { hullCircles(); return; }
     function dots(list, color) {
