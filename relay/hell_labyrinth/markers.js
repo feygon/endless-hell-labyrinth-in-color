@@ -10,7 +10,7 @@
 // corners: a tower dot's size when the whole map fits on screen, fixed to the map so it grows as the map zooms in,
 // and drawn at every zoom (also at 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
 // The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser).
-var BUILT_FOR = '1.5.0';
+var BUILT_FOR = '1.5.1';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;

@@ -48,10 +48,20 @@ module.exports = {
     assert.ok(!h.styles.includes('#26f'));
   },
   'markers: the loop circle is fixed to the map (radius hullR rooms), so it grows with the zoom': () => {
-    let r = 0; global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc(x, y, rr) { this.n++; r = rr; } };
+    let r = 0; global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc(x, y, rr) { this.n++; r = Math.max(r, rr); } };
     const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', segs: [[[0, 0], [4, 0]], [[4, 0], [4, 4]], [[4, 4], [0, 4]], [[0, 4], [0, 0]]], hullR: 3 };
     hl.drawMarkers(ctx(), d, view(200)); assert.strictEqual(r, 600);
-    hl.drawMarkers(ctx(), d, view(2)); assert.strictEqual(r, 6);
+    r = 0; hl.drawMarkers(ctx(), d, view(2)); assert.strictEqual(r, 6);
+    global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc() { this.n++; } };
+  },
+  'markers: the loop ring has a white dot at its exact center: a third of the ring, never over 4 px': () => {
+    let radii = [], fills = [];
+    global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc(x, y, rr) { this.n++; radii.push(rr); } };
+    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f',
+      segs: [[[0, 0], [4, 0]], [[4, 0], [4, 4]], [[4, 4], [0, 4]], [[0, 4], [0, 0]]], hullR: 3 };
+    const g = ctx(); g.fill = () => { fills.push(g.fillStyle); };
+    hl.drawMarkers(g, d, view(200)); assert.ok(radii.includes(600) && radii.includes(4)); assert.ok(fills.includes('#fff'));
+    radii = []; hl.drawMarkers(ctx(), d, view(2)); assert.ok(radii.includes(6) && radii.includes(2));
     global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc() { this.n++; } };
   },
   'markers: only the first closed loop in the lines gets a ring': () => {
