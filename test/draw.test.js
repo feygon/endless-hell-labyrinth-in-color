@@ -57,8 +57,15 @@ module.exports = {
     assert.deepStrictEqual(hl.polygonCentre([[0, 0], [4, 0], [4, 4], [0, 4]]), [2, 2]);
     const c = hl.polygonCentre([[0, 0], [6, 0], [0, 6]]); assert.ok(Math.abs(c[0] - 2) < 1e-9 && Math.abs(c[1] - 2) < 1e-9);
   },
+  'markers: the loop circle is fixed to the map (radius hullR rooms), so it grows with the zoom': () => {
+    let r = 0; global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc(x, y, rr) { this.n++; r = rr; } };
+    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]], hullR: 3 };
+    hl.drawMarkers(ctx(), d, view(200)); assert.strictEqual(r, 600);
+    hl.drawMarkers(ctx(), d, view(2)); assert.strictEqual(r, 6);
+    global.Path2D = class { constructor() { this.n = 0; } moveTo() {} lineTo() {} arc() { this.n++; } };
+  },
   'markers: a closed loop gets a circle at its centre, even at zoom 120 and up': () => {
-    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]] };
+    const d = { towers: [], portals: [], towerColor: '#e00', portalColor: '#26f', path: [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]], hullR: 3 };
     const g = ctx(); hl.drawMarkers(g, d, view(200)); assert.ok(g.strokes >= 2 && g.styles.includes('#fff'));
     const h = ctx(); hl.drawMarkers(h, Object.assign({}, d, { path: [[0, 0], [4, 0], [4, 4]] }), view(200)); assert.strictEqual(h.strokes, 0);
   },

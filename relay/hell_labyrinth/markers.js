@@ -5,8 +5,9 @@
 // a tooltip (the tower's room, or the portal's room and destination) and, for a portal, a blue line to where it leads.
 // Clicking tower or portal dots joins them with red lines in click order, towers and portals in one path (saved in
 // this browser; Undo / Clear by the map). A loop that closes (back to a dot already in it) gets a white circle at
-// the centre of its area, the size of a tower dot, at every zoom (also at 120 and up, where the dots aren't drawn).
-var BUILT_FOR = '1.4.22';
+// the centre of its area: a tower dot's size when the whole map fits on screen, fixed to the map so it grows as the
+// map zooms in, and drawn at every zoom (also at 120 and up, where the dots aren't drawn).
+var BUILT_FOR = '1.4.23';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -48,10 +49,18 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     if (showPortals) portals.forEach(function (p) { out.push({ kind: 'portal', gx: p[0], gy: p[1] }); });
     return out;
   }
+  // The ring's radius in rooms: a tower dot's 9 px at the zoom where the whole map fits on screen.
+  function hullRadius() {
+    var map = document.querySelector('#view canvas');
+    if (!map || typeof c26mapbox !== 'function') return 0;
+    var mb = c26mapbox(), r = map.getBoundingClientRect(), b = mb && mb.box;
+    if (!b || !(b[2] > b[0]) || !(b[3] > b[1]) || !(r.width > 0)) return 0;
+    return 9 / Math.min(r.width / (b[2] - b[0]), r.height / (b[3] - b[1]));
+  }
   function send() {
     var h = hover && hover.kind === 'portal' && DEST[hover.gx + ',' + hover.gy];
     var d = { towers: showTowers ? towers : [], portals: showPortals ? portals : [], towerColor: hl.kindColor('towers'),
-      portalColor: PORTAL_COLOR, path: path, hover: h ? { from: [hover.gx, hover.gy], to: [h[0], h[1]] } : null };
+      portalColor: PORTAL_COLOR, path: path, hullR: hullRadius(), hover: h ? { from: [hover.gx, hover.gy], to: [h[0], h[1]] } : null };
     var key = JSON.stringify(d);
     if (key !== sent) { sent = key; layer.data(d); }
   }

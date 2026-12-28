@@ -243,8 +243,9 @@
   };
 
   // Marker data d: towers and portals as [gx, gy], towerColor, portalColor, and hover { from: [gx, gy], to: [gx, gy] }
-  // for a hovered portal with a known destination, and path: the dots the player joined, in click order. Each closed
-  // loop in the path gets a white ring at the centre of its area, the size of a tower dot, at every zoom. Big dots below zoom 120 (where the page draws no labels): towers
+  // for a hovered portal with a known destination, path: the dots the player joined, in click order, and hullR: the
+  // radius in rooms of the white ring drawn at the centre of each closed loop in the path. The ring is fixed to the
+  // map, so it grows as the map zooms in, and is drawn at every zoom. Big dots below zoom 120 (where the page draws no labels): towers
   // in one red fill, portals in one blue fill; a hovered portal adds a line to its destination and a ring there.
   hl.drawMarkers = function (g, d, v) {
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -254,8 +255,8 @@
     var s = v.s;
     function at(c) { return [v.b0 + (c[0] + 0.5) * s, v.b1 + (c[1] + 0.5) * s]; }
     function hullCircles() {
-      if (!d.path) return;
-      var ring = new Path2D(), n = 0, r = 9;
+      if (!d.path || !d.hullR) return;
+      var ring = new Path2D(), n = 0, r = Math.max(3, d.hullR * s);
       hl.closedLoops(d.path).forEach(function (loop) {
         var c = at(hl.polygonCentre(loop));
         ring.moveTo(c[0] + r, c[1]); ring.arc(c[0], c[1], r, 0, 2 * Math.PI); n++;
