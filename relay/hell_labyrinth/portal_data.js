@@ -1,9 +1,9 @@
 // Endless Hell Labyrinth - IN COLOR: where each portal ("A Tear in the World") leads: the list players put together
 // on the community spreadsheet (2026-12-27), plus the Pernicious Wasting Museum and Unclean Effluent Orphanage
 // portals, with the Deep-Frozen Winter Library portal corrected from 498, 264 to 498, -267, where the map has it.
-// All 43 portals on the map as of 2026-12-27. Key "x,y" = the portal's room; value = [the destination's x, y, the
-// start room's initials, the destination room's initials].
-var BUILT_FOR = '1.5.6';
+// The Feculent Effluent Prison portal (118, -381) was added 2026-12-28: 44 portals known as of then. Key "x,y" = the
+// portal's room; value = [the destination's x, y, the start room's initials, the destination room's initials].
+var BUILT_FOR = '1.5.7';
 window.hl = window.hl || {};
 window.hl.PORTALS = {
   "-505,93": [545, 450, "BCO", "SAJ"],
@@ -48,5 +48,6 @@ window.hl.PORTALS = {
   "140,-75": [272, 619, "ZLM", "HZU"],
   "300,599": [438, 623, "ZNT", "MZV"],
   "-596,-372": [357, 607, "PWM", "UOJ"],
-  "-471,-350": [484, 561, "UEO", "YIE"]
+  "-471,-350": [484, 561, "UEO", "YIE"],
+  "118,-381": [494, 575, "FEP", "BHK"]
 };
