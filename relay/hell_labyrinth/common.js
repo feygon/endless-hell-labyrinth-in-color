@@ -416,6 +416,12 @@
     if (!wanted.length) return cells;
     return cells.filter(function (c) { return wanted.indexOf(elementOf(c)) >= 0; });
   };
+  // Which parts of the map's toolbar show: only while the map is on screen (mapRect has a size; accessible mode hides
+  // it) and zoomed out (below 120); the Show row when there are dots, the Lines row when there are lines.
+  hl.toolbarRows = function (mapRect, zoom, hasLines, hasDots) {
+    var on = !!mapRect && mapRect.width > 0 && mapRect.height > 0 && zoom < 120;
+    return { bar: on && (hasLines || hasDots), show: on && hasDots, lines: on && hasLines };
+  };
   // Destination lines for the joined portals: [[portal], [destination]] for each dot in the lines that dest (portal
   // "gx,gy" -> [ex, ey, ...], as hl.PORTALS) knows, once each, in the order the lines reach them.
   hl.destLines = function (segs, dest) {

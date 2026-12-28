@@ -10,7 +10,7 @@
 // corners: a tower dot's size when the whole map fits on screen, fixed to the map so it grows as the map zooms in,
 // and drawn at every zoom (also at 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
 // The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser).
-var BUILT_FOR = '1.4.28';
+var BUILT_FOR = '1.4.29';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -217,10 +217,10 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     }
     send();
     var rr = map.getBoundingClientRect();
-    var hasLines = !!(lines.segs.length || lines.end), hasDots = showTowers || showPortals;
-    bar.style.display = (hasLines || hasDots) && c26roombox(ROOM_00)[2] < 120 ? 'block' : 'none';
-    showRow.style.display = hasDots ? 'block' : 'none';
-    lineRow.style.display = hasLines ? 'block' : 'none';
+    var rows = hl.toolbarRows(rr, c26roombox(ROOM_00)[2], !!(lines.segs.length || lines.end), showTowers || showPortals);
+    bar.style.display = rows.bar ? 'block' : 'none';
+    showRow.style.display = rows.show ? 'block' : 'none';
+    lineRow.style.display = rows.lines ? 'block' : 'none';
     bar.style.left = (rr.left + 8) + 'px'; bar.style.top = (rr.top + 8) + 'px';
     layer.view(layer.place(map, c26roombox(ROOM_00)));
   }, function () { if (layer) layer.remove(); tip.remove(); bar.remove(); });

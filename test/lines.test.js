@@ -66,6 +66,15 @@ module.exports = {
     assert.deepStrictEqual(hl.byElement(cells, el, [1, 2]), [[1, 0], [2, 0]]);
     assert.deepStrictEqual(hl.byElement(cells, el, []), cells);
   },
+  'toolbarRows: the toolbar only shows while the map is on screen and zoomed out': () => {
+    const map = { width: 800, height: 600 }, hidden = { width: 0, height: 0 };
+    assert.deepStrictEqual(hl.toolbarRows(map, 30, true, true), { bar: true, show: true, lines: true });
+    assert.deepStrictEqual(hl.toolbarRows(map, 30, false, true), { bar: true, show: true, lines: false });
+    assert.deepStrictEqual(hl.toolbarRows(map, 30, true, false), { bar: true, show: false, lines: true });
+    assert.strictEqual(hl.toolbarRows(map, 30, false, false).bar, false);
+    assert.strictEqual(hl.toolbarRows(map, 120, true, true).bar, false);       // zoomed in: the page draws its own labels
+    assert.strictEqual(hl.toolbarRows(hidden, 30, true, true).bar, false);     // accessible mode hides the map
+  },
   'destLines: each portal in the lines with a known destination, once': () => {
     const dest = { '0,0': [50, 60, 'AAA', 'BBB'], '9,9': [1, 2, 'CCC', 'DDD'] };
     assert.deepStrictEqual(hl.destLines([[A, B], [B, A]], dest), [[A, [50, 60]]]);
