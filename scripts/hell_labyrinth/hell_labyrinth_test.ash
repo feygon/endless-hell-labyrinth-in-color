@@ -95,10 +95,10 @@ void test_switches() {
 	check("switch list", count(HL_SWITCHES) == 17);
 	check("portals switch, on by default, in the settings", hl_switch_listed("portals") && hl_is_on("portals") && contains_text(hl_settings_json(false), "\"portals\": {\"on\": true}"));
 	check("towers switch, on by default, in the settings", hl_switch_listed("towers") && hl_is_on("towers") && contains_text(hl_settings_json(false), "\"towers\": {\"on\": true}"));
-	check("version 1.5.7 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.5.7\""));
-	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.5.7: too slow on my laptop");
+	check("version 1.5.8 in settings", contains_text(hl_settings_json(false), "\"version\": \"1.5.8\""));
+	check("uninstall text with a reason", hl_uninstall_text("too slow on my laptop") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.5.8: too slow on my laptop");
 	check("uninstall text without a reason", hl_uninstall_text("   ") == "");
-	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.5.7: bad git delete x  y");
+	check("uninstall reason cleaned", hl_uninstall_text("bad; git delete x || y") == "Uninstalled Endless Hell Labyrinth - IN COLOR 1.5.8: bad git delete x  y");
 	string long_reason = "";
 	for i from 1 to 500 long_reason += "x";
 	check("uninstall reason capped", length(hl_uninstall_text(long_reason)) <= 260);

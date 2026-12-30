@@ -19,6 +19,20 @@ function load(settings, extra) {
 }
 
 module.exports = {
+  'clear view: off at first, one click hides the marks, the next shows them again': () => {
+    const t = load({ version: 1 });
+    t.restore();
+    assert.strictEqual(t.hl.clearView, false);
+    assert.strictEqual(t.hl.toggleClearView(), true);
+    assert.strictEqual(t.hl.clearView, true);
+    assert.strictEqual(t.hl.toggleClearView(), false);
+  },
+  'clear view: the button names what a click does': () => {
+    const t = load({ version: 1 });
+    t.restore();
+    assert.strictEqual(t.hl.clearViewLabel(false), 'Hide marks');
+    assert.strictEqual(t.hl.clearViewLabel(true), 'Show marks');
+  },
   'start runs fn when version and functions match': () => {
     const t = load({ version: 1 }, { c26roominfo: () => 1 });
     let ran = false;

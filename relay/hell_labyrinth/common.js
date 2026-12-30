@@ -465,12 +465,41 @@
     return 'The ' + out.join(' ');
   };
 
+  // Clear view: one button over the map hides every overlay (outline, finds, tower and portal markers) for a look at
+  // the bare map; the next click shows them again. Not kept: each page load starts with the marks shown.
+  hl.clearView = false;
+  hl.clearViewLabel = function (hidden) { return hidden ? 'Show marks' : 'Hide marks'; };
+  hl.toggleClearView = function () {
+    hl.clearView = !hl.clearView;
+    (hl.overlayCanvases || []).forEach(function (c) { c.style.visibility = hl.clearView ? 'hidden' : ''; });
+    if (hl.clearViewButton) hl.clearViewButton.textContent = hl.clearViewLabel(hl.clearView);
+    return hl.clearView;
+  };
+  // The button sits in the map's top-right corner, made the first time an overlay is placed.
+  hl.placeClearViewButton = function (r) {
+    var b = hl.clearViewButton;
+    if (!b) {
+      b = hl.clearViewButton = document.createElement('button');
+      b.type = 'button';
+      b.textContent = hl.clearViewLabel(hl.clearView);
+      b.title = 'Hide or show the IN COLOR marks on the map (outline, finds, towers and portals)';
+      b.style.cssText = 'position:fixed;z-index:31;font-size:11px;padding:2px 8px;background:#1a1a1a;color:#dcdcdc;'
+        + 'border:1px solid #666;border-radius:4px;cursor:pointer;opacity:0.85;';
+      b.addEventListener('click', function () { hl.toggleClearView(); });
+      document.body.appendChild(b);
+    }
+    b.style.left = (r.right - b.offsetWidth - 6) + 'px';
+    b.style.top = (r.top + 6) + 'px';
+  };
+
   // An overlay canvas over the map, drawn by a worker thread where the browser can hand a canvas to one, and by
   // draw(g, data, view) on the main thread otherwise. place(map) keeps it on the map and returns the view;
   // data(d) and view(v) redraw only when something changed.
   hl.layer = function (kind, z, draw) {
     var canvas = document.createElement('canvas'), worker = null, data = null, lastKey = '', dirty = true, hideList = [];
     canvas.style.cssText = 'position:fixed;pointer-events:none;z-index:' + z;
+    if (hl.clearView) canvas.style.visibility = 'hidden';
+    (hl.overlayCanvases = hl.overlayCanvases || []).push(canvas);
     document.body.appendChild(canvas);
     if (canvas.transferControlToOffscreen && typeof Worker === 'function') {
       try {
@@ -480,9 +509,14 @@
       } catch (e) { worker = null; }
     }
     return {
-      remove: function () { if (worker) worker.terminate(); canvas.remove(); },
+      remove: function () {
+        if (worker) worker.terminate();
+        canvas.remove();
+        hl.overlayCanvases = (hl.overlayCanvases || []).filter(function (c) { return c !== canvas; });
+      },
       place: function (map, b) {
         var r = map.getBoundingClientRect();
+        hl.placeClearViewButton(r);
         canvas.style.left = r.left + 'px'; canvas.style.top = r.top + 'px';
         canvas.style.width = r.width + 'px'; canvas.style.height = r.height + 'px';
         return { b0: b[0], b1: b[1], s: b[2], k: hl.pixelScale(map), w: map.width, h: map.height };
