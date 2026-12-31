@@ -28,7 +28,7 @@ module.exports = {
     assert.deepStrictEqual(P['478,-149'], [491, -159, 'CJQ', 'LXM']);
     assert.deepStrictEqual(P['491,-158'], [477, -148, 'HGX', 'KVC']);
     assert.deepStrictEqual(P['-94,-578'], [-228, -557, 'IVD', 'KYU']); // a two-room island
-    assert.deepStrictEqual(P['532,-118'], [560, -65, 'VUE', 'EXF']);   // the last hat portal, beside the staff landing
+    assert.deepStrictEqual(P['532,-118'], [530, -65, 'VUE', 'EXF']);   // the last hat portal, beside the staff landing
   },
   'portal rooms: the Tear picture, or any room on the list (a Shadow Doorway has its own picture)': () => {
     assert.strictEqual(window.hl.isPortalRoom('poi_teleporter.png', '1,1', {}), true);

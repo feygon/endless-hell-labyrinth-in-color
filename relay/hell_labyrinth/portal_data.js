@@ -9,7 +9,7 @@
 // more (55): three onto the braille island, the wizard picture's set (a Magical Portal into a hub of a Shadow Doorway,
 // a Shining Portal and a Tear, then three hat portals, one landing on the staff) and IVD to a two-room island; then the Voodoo Undead Edifice's hat portal (56). Key "x,y" = the
 // portal's room; value = [the destination's x, y, the start room's initials, the destination room's initials].
-var BUILT_FOR = '1.5.10';
+var BUILT_FOR = '1.5.11';
 window.hl = window.hl || {};
 window.hl.PORTALS = {
   "-505,93": [545, 450, "BCO", "SAJ"],
@@ -67,5 +67,5 @@ window.hl.PORTALS = {
   "478,-149": [491, -159, "CJQ", "LXM"],
   "491,-158": [477, -148, "HGX", "KVC"],
   "-94,-578": [-228, -557, "IVD", "KYU"],
-  "532,-118": [560, -65, "VUE", "EXF"]
+  "532,-118": [530, -65, "VUE", "EXF"]
 };
