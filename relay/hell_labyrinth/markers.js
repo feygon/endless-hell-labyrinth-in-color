@@ -11,7 +11,7 @@
 // and drawn at every zoom (also at 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
 // The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser). "Turn this
 // off" switches towers and portals off in KoLmafia and clears the lines, the Undo stack, the dots and the toolbar.
-var BUILT_FOR = '1.5.9';
+var BUILT_FOR = '1.5.10';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
