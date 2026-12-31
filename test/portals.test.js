@@ -7,7 +7,7 @@ const P = window.hl.PORTALS;
 
 module.exports = {
   'portal data: every community portal, keyed by its start': () => {
-    assert.strictEqual(Object.keys(P).length, 56);
+    assert.strictEqual(Object.keys(P).length, 57);
     assert.deepStrictEqual(P['118,-381'], [494, 575, 'FEP', 'BHK']);   // Feculent Effluent Prison -> Burlesque Hookup Kiosk (2026-12-28)
     assert.deepStrictEqual(P['-471,-350'], [484, 561, 'UEO', 'YIE']);
     assert.deepStrictEqual(P['-596,-372'], [357, 607, 'PWM', 'UOJ']);
@@ -28,7 +28,8 @@ module.exports = {
     assert.deepStrictEqual(P['478,-149'], [491, -159, 'CJQ', 'LXM']);
     assert.deepStrictEqual(P['491,-158'], [477, -148, 'HGX', 'KVC']);
     assert.deepStrictEqual(P['-94,-578'], [-228, -557, 'IVD', 'KYU']); // a two-room island
-    assert.deepStrictEqual(P['532,-118'], [530, -65, 'VUE', 'EXF']);   // the last hat portal, beside the staff landing
+    assert.deepStrictEqual(P['532,-118'], [530, -65, 'VUE', 'EXF']);
+    assert.deepStrictEqual(P['480,-63'], [478, 591, 'SAT', 'QVN']);    // Snowy Avalanche Theater -> braille island   // the last hat portal, beside the staff landing
   },
   'portal rooms: the Tear picture, or any room on the list (a Shadow Doorway has its own picture)': () => {
     assert.strictEqual(window.hl.isPortalRoom('poi_teleporter.png', '1,1', {}), true);

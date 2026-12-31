@@ -4,7 +4,7 @@
 // mode opens (and on each switch, and when a group is expanded), so new links are colored as they appear.
 // The "Hellish Area to Fight" list folds: a button in its heading hides or shows it, and the choice is kept in this
 // browser, so the list comes back folded after a fight or a choice adventure.
-var BUILT_FOR = '1.5.11';
+var BUILT_FOR = '1.5.12';
 
 hl.start('colors.js', BUILT_FOR, [], function () {
   // The expandable groups whose links are rooms with a vein; each button names its list in aria-controls.
