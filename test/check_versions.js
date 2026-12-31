@@ -8,7 +8,7 @@ let bad = 0;
 for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) {
   const m = fs.readFileSync(path.join(dir, file), 'utf8').match(/var BUILT_FOR = '([\d.]+)';/);
   if (!m) {
-    if (file === 'common.js' || file === 'ready.js') continue; // these serve every version
+    if (file === 'common.js' || file === 'ready.js' || file === 'grid_bookmarklet_src.js') continue; // these serve every version (the bookmarklet source isn't served)
     bad++; console.log('MISSING ' + file + ': no BUILT_FOR in the expected form'); continue;
   }
   if (m[1] !== version) { bad++; console.log('MISMATCH ' + file + ': BUILT_FOR ' + m[1] + ', HL_VERSION ' + version); }

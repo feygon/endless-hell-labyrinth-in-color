@@ -565,6 +565,12 @@
     return d.toDateString() === new Date().toDateString() ? text : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + text;
   };
 
+  // A room whose point of interest is a portal: the Tear's picture, or any room on the portal list (a Shadow Doorway,
+  // a Shining Portal and the like have pictures of their own). key: "x,y"; dest: hl.PORTALS.
+  hl.isPortalRoom = function (image, key, dest) {
+    return image === 'poi_teleporter.png' || !!(dest && dest[key]);
+  };
+
   hl.pixelScale = function (map) {
     return map && map.clientWidth > 0 ? map.width / map.clientWidth : 1;
   };

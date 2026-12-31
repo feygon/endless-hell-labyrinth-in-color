@@ -43,6 +43,10 @@ or `hell_labyrinth uninstall [<reason>]`, if you want to tell me what's up.
 
 **Dot colors:** blue Gem Vein, Meat Mound, Damned Elf (darker blue: Dig through); green Whiteboard, Cardboard Box; burnt orange Sober Demon, Accursed Oven, mined Giant Vein of Gems; red unmined Giant Vein of Gems and anything unusual.
 
+## Portal destinations
+
+Where each portal leads is in `relay/hell_labyrinth/portal_data.js`: one line per portal, `"x,y": [dest x, dest y, "ABC", "XYZ"]` (the start and destination rooms' initials). Add a line there for a newly found portal and raise the version so browsers load the new list. Any room on the list gets a portal dot and a hover line, even when it isn't "A Tear in the World" (the wizard set's Magical Portal, Shadow Doorway and Shining Portal).
+
 ## Settings
 
 Every feature and its parts can be switched off, and each kind of find can be hidden when zoomed out (it still shows in the map's own labels up close) or given your own color. Pick **HellLabyrinth** from the relay browser's script menu (its **To The Endless Hell Labyrinth** button opens the map), or use the gCLI. Settings are per character.

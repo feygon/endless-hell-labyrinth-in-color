@@ -1,9 +1,15 @@
+// PORTAL LIST: to add a portal, add one line below, inside the braces:
+//   "start x,start y": [destination x, destination y, "START INITIALS", "DESTINATION INITIALS"],
+// then raise the version (scripts/hell_labyrinth/hell_labyrinth_lib.ash HL_VERSION and every BUILT_FOR) so browsers
+// fetch the new list. Rooms on this list get a portal dot and a hover line to their destination, whatever their picture.
 // Endless Hell Labyrinth - IN COLOR: where each portal ("A Tear in the World") leads: the list players put together
 // on the community spreadsheet (2026-12-27), plus the Pernicious Wasting Museum and Unclean Effluent Orphanage
 // portals, with the Deep-Frozen Winter Library portal corrected from 498, 264 to 498, -267, where the map has it.
-// The Feculent Effluent Prison portal (118, -381) was added 2026-12-28: 44 portals known as of then. Key "x,y" = the
+// The Feculent Effluent Prison portal (118, -381) was added 2026-12-28: 44 portals known as of then. On 2026-12-30, 11
+// more (55): three onto the braille island, the wizard picture's set (a Magical Portal into a hub of a Shadow Doorway,
+// a Shining Portal and a Tear, then three hat portals, one landing on the staff) and IVD to a two-room island. Key "x,y" = the
 // portal's room; value = [the destination's x, y, the start room's initials, the destination room's initials].
-var BUILT_FOR = '1.5.8';
+var BUILT_FOR = '1.5.9';
 window.hl = window.hl || {};
 window.hl.PORTALS = {
   "-505,93": [545, 450, "BCO", "SAJ"],
@@ -49,5 +55,16 @@ window.hl.PORTALS = {
   "300,599": [438, 623, "ZNT", "MZV"],
   "-596,-372": [357, 607, "PWM", "UOJ"],
   "-471,-350": [484, 561, "UEO", "YIE"],
-  "118,-381": [494, 575, "FEP", "BHK"]
+  "118,-381": [494, 575, "FEP", "BHK"],
+  "-75,292": [591, 520, "CJI", "FAE"],
+  "599,-431": [530, 469, "PTN", "ASF"],
+  "-325,347": [344, 632, "ZPJ", "APO"],
+  "539,-125": [536, -119, "EGJ", "CFL"],
+  "537,-119": [489, -128, "QEA", "BLZ"],
+  "537,-120": [486, -152, "VKP", "JWL"],
+  "537,-118": [489, -91, "DAE", "JVK"],
+  "477,-148": [532, -119, "KVC", "XJS"],
+  "478,-149": [491, -159, "CJQ", "LXM"],
+  "491,-158": [477, -148, "HGX", "KVC"],
+  "-94,-578": [-228, -557, "IVD", "KYU"]
 };

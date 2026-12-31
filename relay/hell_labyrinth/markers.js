@@ -1,6 +1,6 @@
 // Endless Hell Labyrinth - IN COLOR: guard towers (red) and portals (blue) as big dots below zoom 120, where the page
 // draws no labels; each has its own switch ("towers", "portals"). Towers come from the page's own tower table
-// (c26locked().towers), which keeps defeated towers. Portals ("A Tear in the World") are found by scanning the map
+// (c26locked().towers), which keeps defeated towers. Portals ("A Tear in the World", and any room on the portal list) are found by scanning the map
 // a few rows a frame; where one leads comes from portal_data.js (players' list, not complete). Hovering a dot shows
 // a tooltip (the tower's room, or the portal's room and destination) and, for a portal, a blue line to where it leads.
 // Clicking tower or portal dots joins them with lines in click order (blue between two portals, else red), starting
@@ -11,7 +11,7 @@
 // and drawn at every zoom (also at 120 and up, where the dots aren't drawn). A click counts only if the mouse barely moved (not the end of a drag).
 // The "Show:" buttons by the map limit the dots to rooms of the chosen elements (saved in this browser). "Turn this
 // off" switches towers and portals off in KoLmafia and clears the lines, the Undo stack, the dots and the toolbar.
-var BUILT_FOR = '1.5.8';
+var BUILT_FOR = '1.5.9';
 
 hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poiimage', 'c26title', 'c26roomcode', 'c26elat'], function () {
   if (hl.isHiddenCopy()) return;
@@ -51,7 +51,7 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
     for (var stop = Math.min(C, scan.gy + ROWS_PER_FRAME - 1); scan.gy <= stop; scan.gy++) {
       for (var gx = -C; gx <= C; gx++) {
         var i = roomId(gx, scan.gy);
-        if (c26open(i) && c26poiimage(gx, scan.gy) === PORTAL_IMG) scan.found.push([gx, scan.gy]);
+        if (c26open(i) && hl.isPortalRoom(c26poiimage(gx, scan.gy), gx + ',' + scan.gy, DEST)) scan.found.push([gx, scan.gy]);
       }
     }
     if (scan.gy > C) { portals = scan.found; scan = null; }
@@ -100,7 +100,7 @@ hl.start('markers.js', BUILT_FOR, ['c26locked', 'c26roombox', 'c26open', 'c26poi
       tip.appendChild(line('in ' + (nameAt(m.gx, m.gy) || 'an unknown room') + ' (' + m.gx + ', ' + m.gy + ')'));
     } else {
       var dst = DEST[m.gx + ',' + m.gy];
-      tip.appendChild(line('A Tear in the World', '#8ab4f8'));
+      tip.appendChild(line(c26title(roomId(m.gx, m.gy)) || 'A Tear in the World', '#8ab4f8'));
       tip.appendChild(line('in ' + placeText(m.gx, m.gy, 'an unknown room')));
       if (dst) tip.appendChild(line('leads to ' + placeText(dst[0], dst[1], dst[3].split('').join('.') + '.')));
       else tip.appendChild(line('destination unknown (not on the players’ list yet)', '#9e9e9e'));
